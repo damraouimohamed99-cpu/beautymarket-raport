@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Beauty Market</title>
+<meta name="claude:search" content="Application de gestion pour une entreprise e-commerce au Maroc : tirage des commandes, livraison par livreur et scan d’emballage, par ville (Tanger, Hors Tanger, Rabat, Fès). Connexion par nom et PIN, rapports par période, export Excel et PDF. Interface mobile rose et sombre.">
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}:root{--ink:#2b1b24;--rose:#b83a6b;--bg:#faf6f7;--card:#fff;--line:#eadde2;--ok:#1f8a4c;--ko:#c0392b;--mut:#7a6b73}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:40px}
+.top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--ink);color:#fff;position:sticky;top:0;z-index:5}
+.top b{flex:1;font-size:16px}.ic{background:#ffffff22;color:#fff;border:0;border-radius:8px;padding:6px 11px;font-size:16px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px;max-width:900px}
+@media(min-width:700px){.c{margin:12px auto}}
+h3{margin:0 0 10px}.muted{color:var(--mut);font-size:13px}
+input,select,button{font:inherit;padding:10px;border-radius:9px;border:1px solid var(--line);width:100%;margin:4px 0;background:#fff}
+button{background:var(--rose);color:#fff;border:0;font-weight:600}button.s{background:#f1e3e9;color:var(--rose)}button.d{background:var(--ko)}
+.row{display:flex;gap:8px}.row>*{flex:1}.row button{flex:0 0 auto;width:auto}
+.big{font-size:22px;padding:16px;border:2px solid var(--rose)}
+.msg{padding:14px;border-radius:10px;margin:8px 0;font-size:18px;font-weight:600;background:#f4eef1}.msg.ok{background:#e3f5ea;color:var(--ok)}.msg.ko{background:#fbe5e2;color:var(--ko)}
+.card{display:block;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--rose);padding:18px;margin:10px 12px;border-radius:12px;font-size:18px;font-weight:600;width:calc(100% - 24px)}
+.card small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+.row.f button{flex:1}.bad{color:var(--ko);font-weight:700}.ok2{color:var(--ok);font-weight:700}.zc{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.zc h4{margin:0 0 4px;color:var(--rose);font-size:17px}.zc.tot{background:#fbf3f6;border-color:var(--rose)}.sec{font-size:12px;color:var(--mut);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.kv{background:#f8eef2;border-radius:8px;padding:8px}.kv span{display:block;font-size:12px;color:var(--mut)}.kv b{font-size:18px}.kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{flex:1;min-width:100px;background:#f8eef2;border-radius:10px;padding:10px}.kp b{display:block;font-size:20px}
+.tour{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tour input{padding:8px}
+</style></head><body><div id="app"></div>
+<script>
+window.onerror=function(m){var a=document.getElementById('app');a.insertAdjacentHTML('afterbegin','<div style="margin:12px;padding:12px;border-radius:10px;background:#fbe5e2;color:#c0392b;font:14px system-ui">Erreur : '+m+'</div>')};
+</script>
+<script>
+// ====== 1) COLLE ICI l'URL et la clé de ton projet Supabase (voir les étapes) ======
+const API={url:"https://gycgnjdluimgvaybkajq.supabase.co",key:"sb_publishable_djSjyE6EkPZ6CTw-rD_rKQ_WsGYRVKj"};
+// ======================================================================================
+const MEM={};const LS={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return MEM[k]===undefined?null:JSON.parse(MEM[k])}},set(k,v){const j=JSON.stringify(v);try{localStorage.setItem(k,j)}catch(e){MEM[k]=j}},del(k){try{localStorage.removeItem(k)}catch(e){}delete MEM[k]}};
+let TOKEN=LS.get('bm_tok');
+async function api(p){if(TOKEN&&!p.token)p.token=TOKEN;let r;
+ try{r=await fetch(API.url.replace(/\/$/,'')+'/rest/v1/rpc/bm_api',{method:'POST',headers:{apikey:API.key,'Content-Type':'application/json'},body:JSON.stringify({p})})}catch(e){throw Error('Pas de connexion internet')}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.message||'Erreur serveur ('+r.status+')');
+ if(j.err==='session'){TOKEN=null;LS.del('bm_tok');LS.del('bm_uid');auth.fire();throw Error('Session expirée, reconnecte-toi')}
+ if(j.err)throw Error(j.err);return j}
+class Q{constructor(c){this.c=c;this.lim=0;this.s=null;this.e=null}
+ orderBy(){return this}startAt(x){this.s=x;return this}endAt(x){this.e=x;return this}limit(n){this.lim=n;return this}
+ async get(){const j=await api({op:'query',col:this.c,s:this.s,e:this.e,lim:this.lim||20000});return{empty:!j.rows.length,docs:j.rows.map(r=>({id:r.id,data:()=>r.data}))}}
+ doc(id){const c=this.c;return{async get(){const j=await api({op:'get',col:c,id});return{id,exists:!!j.data,data:()=>j.data}},async set(v){await api({op:'set',col:c,id,data:v})},async delete(){await api({op:'del',col:c,id})}}}}
+const db={collection:c=>new Q(c)};
+const auth={ls:[],cur(){const u=LS.get('bm_uid');return TOKEN&&u?{uid:u}:null},
+ onAuthStateChanged(f){this.ls.push(f);setTimeout(()=>f(this.cur()),0)},fire(){this.ls.forEach(f=>f(this.cur()))},
+ keep(j){TOKEN=j.token;LS.set('bm_tok',j.token);LS.set('bm_uid',j.uid)},
+ async signInWithEmailAndPassword(n,p){this.keep(await api({op:'login',name:n,pin:p}));this.fire()},
+ async signOut(){try{await api({op:'logout'})}catch(e){}TOKEN=null;LS.del('bm_tok');LS.del('bm_uid');this.fire()}};
+const $=s=>document.querySelector(s),A=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'.').replace(/^\.|\.$/g,'');
+const mail=n=>n,pw=p=>p;
+const today=()=>new Date().toLocaleDateString('en-CA');
+const hhmm=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const N=x=>Number(x)||0,fmt=x=>Math.round(x*100)/100;
+const ZONES={tng:{n:'Tanger',mods:['tirage','livraison']},ht:{n:'Hors Tanger',mods:['emballage','tirage','cathedis']},rbt:{n:'Rabat',mods:['tirage','livraison']},fes:{n:'Fès',mods:['tirage','livraison']}};
+const CITIES=[{k:'tanger',n:'Tanger',zs:['tng','ht']},{k:'rabat',n:'Rabat',zs:['rbt']},{k:'fes',n:'Fès',zs:['fes']}];
+const MN={tirage:'Tirage des commandes',livraison:'Livraison',emballage:'Emballage (scan)',cathedis:'Cathedis (sorties du jour)'};
+let me=null,nav={s:'home'},hist=[],R={a:today(),b:today()},settingUp=false,loginMsg='';
+
+// ---------- boîtes de dialogue intégrées (alert/prompt/confirm bloqués sur mobile) ----------
+function dlg(msg,input){return new Promise(r=>{const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;background:#0007;z-index:99;display:flex;align-items:center;justify-content:center;padding:20px';
+ o.innerHTML=`<div class=c style="margin:0;width:100%;max-width:380px"><p style="margin:0 0 8px;font-weight:600">${esc(msg)}</p>${input?'<input id=dlgi autocomplete=off>':''}<div class="row f"><button class=s id=dlgc>Annuler</button><button id=dlgo>OK</button></div></div>`;
+ document.body.appendChild(o);const i=o.querySelector('#dlgi');if(i)i.focus();const end=v=>{o.remove();r(v)};
+ o.querySelector('#dlgc').onclick=()=>end(input?null:false);o.querySelector('#dlgo').onclick=()=>end(input?i.value.trim():true);
+ if(i)i.onkeydown=e=>{if(e.key==='Enter')end(i.value.trim())}})}
+const askText=m=>dlg(m,true),yes=m=>dlg(m,false);
+window.alert=m=>{const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2b1b24;color:#fff;padding:12px 18px;border-radius:10px;z-index:99;max-width:90%;text-align:center';document.body.appendChild(t);setTimeout(()=>t.remove(),2800)};
+// ---------- accès ----------
+const isSuper=()=>me.role==='super';
+function canMod(z,m){if(!ZONES[z].mods.includes(m))return false;if(!isSuper()&&me.zone!=='all'&&me.zone!==z)return false;
+ if(isSuper())return true;if(me.role==='admin')return m==='cathedis'?['livraison','emballage'].includes(me.task):me.task===m;return m==='emballage'}
+const isAdm=m=>isSuper()||(me.role==='admin'&&me.task===m);
+const zoneOk=z=>ZONES[z].mods.some(m=>canMod(z,m));
+
+// ---------- navigation ----------
+function go(s,o={}){hist.push(nav);nav={s,...o};render()}
+function back(){nav=hist.pop()||{s:'home'};render()}
+function hdr(t){return`<div class=top>${hist.length?'<button class=ic onclick="back()">←</button>':''}<b>${t}</b><button class=ic onclick="auth.signOut()" title="Déconnexion">⎋</button></div>`}
+function render(){stopCam();if(!me)return vLogin();({home:vHome,city:vCity,zone:vZone,mod:vMod,users:vUsers,all:vAll,sc:vSC})[nav.s]()}
+function autoNav(){const p=[];for(const z in ZONES)for(const m of ZONES[z].mods)if(canMod(z,m))p.push([z,m]);
+ if(p.length===1&&!canSC()){hist=[{s:'home'}];nav={s:'mod',z:p[0][0],m:p[0][1]}}else if(!p.length&&canSC()){hist=[{s:'home'}];nav={s:'sc'}}}
+
+// ---------- connexion ----------
+auth.onAuthStateChanged(async u=>{
+ if(settingUp)return;
+ if(!u){me=null;hist=[];nav={s:'home'};return render()}
+ const d=await db.collection('users').doc(u.uid).get().catch(()=>null);
+ if(!d||!d.exists){loginMsg='Compte non configuré. Contacte l’admin.';return auth.signOut()}
+ me={id:u.uid,...d.data()};hist=[];nav={s:'home'};autoNav();render()});
+function vLogin(){A.innerHTML=`<div class=top><b>Beauty Market</b></div><div class=c><h3>Connexion</h3>
+<input id=ln placeholder="Nom" autocomplete=username><input id=lp type=password inputmode=numeric placeholder="Code PIN" autocomplete=current-password>
+<div class=muted style="color:var(--ko)">${loginMsg}</div><div id=srv class=muted>Vérification du serveur…</div><button onclick="doLogin()">Se connecter</button>
+<button class=s onclick="vSetup()">Première configuration (admin général)</button></div>`;loginMsg='';checkServer()}
+async function checkServer(){const set=(t,ok)=>{const e=$('#srv');if(e){e.textContent=t;e.style.color=ok?'var(--ok)':'var(--ko)'}};
+ if(API.url.includes('COLLE')||API.key.includes('COLLE'))return set('⚠️ Tu dois coller ton URL et ta clé Supabase dans index.html (const API).',0);
+ let r;try{r=await fetch(API.url.replace(/\/$/,'')+'/rest/v1/rpc/bm_api',{method:'POST',headers:{apikey:API.key,'Content-Type':'application/json'},body:JSON.stringify({p:{op:'ping'}})})}catch(e){return set('❌ URL incorrecte, ou pas d’internet.',0)}
+ const j=await r.json().catch(()=>({}));
+ if(r.ok&&(j.ok||j.err==='session'))return set('✅ Serveur connecté',1);
+ if(r.status===404||/function|schema cache/i.test(j.message||''))return set('❌ Le SQL n’est pas installé : colle supabase.sql dans SQL Editor puis Run.',0);
+ if(r.status===401||r.status===403||/key/i.test(j.message||j.hint||''))return set('❌ Clé (anon key) incorrecte.',0);
+ set('❌ Erreur serveur : '+(j.message||r.status),0)}
+function doLogin(){const n=$('#ln').value.trim(),p=$('#lp').value.trim();if(!n||p.length<4)return alert('Nom + PIN (4 chiffres min.)');
+ auth.signInWithEmailAndPassword(mail(n),pw(p)).catch(e=>{loginMsg=e.message==='bad'?'Nom ou PIN incorrect':e.message;vLogin()})}
+function vSetup(){A.innerHTML=`<div class=top><b>Première configuration</b></div><div class=c><p class=muted>À faire une seule fois : crée le compte de l’admin général.</p>
+<input id=sn placeholder="Ton nom"><input id=sp type=password inputmode=numeric placeholder="PIN (4 chiffres min.)">
+<button onclick="doSetup()">Créer l’admin général</button><button class=s onclick="render()">Retour</button></div>`}
+async function doSetup(){const n=$('#sn').value.trim(),p=$('#sp').value.trim();if(!n||p.length<4)return alert('Nom + PIN (4 chiffres min.)');
+ try{const j=await api({op:'setup',name:n,pin:p});auth.keep(j);me={id:j.uid,...j.user};hist=[];nav={s:'home'};render()}catch(e){alert(e.message)}}
+
+// ---------- accueil / villes / zones ----------
+function vHome(){const cs=CITIES.filter(c=>c.zs.some(zoneOk));
+ A.innerHTML=hdr('Beauty Market · '+esc(me.name))+(isSuper()&&Date.now()-(LS.get('bm_bk')||0)>7*864e5?`<div class=c style="color:var(--ko);font-weight:600">⚠️ Fais une sauvegarde : Utilisateurs & accès ← Sauvegarde des données.</div>`:'')+cs.map(c=>`<button class=card onclick="${c.zs.length>1?`go('city',{c:'${c.k}'})`:`go('zone',{z:'${c.zs[0]}'})`}">${c.n}${c.zs.length>1?'<small>Tanger · Hors Tanger</small>':''}</button>`).join('')
+ +(canSC()?`<button class=card onclick="go('sc')">Service client<small>Cas, réclamations et erreurs</small></button>`:'')+(isSuper()?`<button class=card onclick="go('users')">Utilisateurs & accès<small>Créer les comptes, rôles, zones</small></button>`:'')
+ +(isSuper()?`<button class=card onclick="go('all')">Rapport général<small>Tirage, livraison et emballage de toutes les zones</small></button>`:'')}
+function vCity(){const c=CITIES.find(x=>x.k===nav.c);A.innerHTML=hdr(c.n)+c.zs.filter(zoneOk).map(z=>`<button class=card onclick="go('zone',{z:'${z}'})">${ZONES[z].n}</button>`).join('')}
+function vZone(){const z=nav.z;A.innerHTML=hdr(ZONES[z].n)+ZONES[z].mods.filter(m=>canMod(z,m)).map(m=>`<button class=card onclick="go('mod',{z:'${z}',m:'${m}'})">${MN[m]}</button>`).join('')}
+function vMod(){if(!canMod(nav.z,nav.m))return back();({emballage:vEmb,livraison:vLiv,tirage:vTir,cathedis:vCath})[nav.m]()}
+
+// ---------- outils communs ----------
+const rangeUI=()=>`<div class=c><div class=row><label class=muted>Du<input type=date id=ra value="${R.a}"></label><label class=muted>Au<input type=date id=rb value="${R.b}"></label></div>
+<div class="row f"><button class=s onclick="preset(0)">Aujourd’hui</button><button class=s onclick="preset(1)">Ce mois</button><button onclick="reload()">Afficher</button></div></div>`;
+function preset(m){const d=new Date(),f=x=>x.toLocaleDateString('en-CA');R.a=m?f(new Date(d.getFullYear(),d.getMonth(),1)):today();R.b=m?f(new Date(d.getFullYear(),d.getMonth()+1,0)):today();$('#ra').value=R.a;$('#rb').value=R.b;nav.load&&nav.load()}
+function reload(){R.a=$('#ra').value||today();R.b=$('#rb').value||R.a;nav.load&&nav.load()}
+const qr=(z,m)=>db.collection('entries').orderBy().startAt(`${z}_${m}_${R.a}`).endAt(`${z}_${m}_${R.b}\uf8ff`).get().then(s=>s.docs.map(d=>({id:d.id,...d.data()})));
+function csv(rows,name){const t=rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download=name+'.csv';a.click()}
+const table=(h,rows)=>`<div class=tw><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+let ctx;function beep(f=220,d=450){try{ctx=ctx||new AudioContext();const o=ctx.createOscillator();o.frequency.value=f;o.type=f>500?'sine':'square';o.connect(ctx.destination);o.start();setTimeout(()=>o.stop(),d)}catch(e){}}
+
+// ---------- Export Excel (.xlsx) et PDF, sans aucune librairie ----------
+let _X;const XB=`<div class="row f"><button class=s onclick="dlX('xlsx')">Exporter Excel</button><button class=s onclick="dlX('pdf')">Exporter PDF</button></div>`;
+const setX=(t,h,rows,n)=>{_X={t:t+' · '+R.a+(R.b!==R.a?' → '+R.b:''),h,rows,n}};
+async function saveBlob(b,n){if(window.claude){try{const d=await claude.use('downloads');if(!d)return alert('Téléchargement indisponible ici');await d.save({filename:n,data:b})}catch(e){if(!e||e.code!=='declined')alert('Téléchargement impossible')}return}
+ const ok=/^https?:$/.test(location.protocol),href=ok?URL.createObjectURL(b):await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)});
+ const a=document.createElement('a');a.href=href;a.download=n;document.body.appendChild(a);a.click();a.remove();if(ok)setTimeout(()=>URL.revokeObjectURL(href),60000);
+ alert(ok?'Téléchargement lancé : regarde tes téléchargements.':'Téléchargement lancé. Si rien ne se télécharge, ouvre l’app depuis un lien https (GitHub Pages).')}
+function dlX(k){const x=_X;if(!x)return;const b=k==='xlsx'?xlsx(x.t,x.h,x.rows):pdfBlob(x.t,x.h,x.rows);
+ saveBlob(b,`${x.n}_${R.a}_${R.b}.${k}`)}
+function crc(b){const t=crc.t||(crc.t=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0}));let r=-1;for(const x of b)r=t[(r^x)&255]^(r>>>8);return(r^-1)>>>0}
+function zip(files){const E=new TextEncoder(),P=[],C=[];let off=0;
+ for(const[n,t]of files){const nb=E.encode(n),d=E.encode(t),c=crc(d);
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nb.length,true);
+  P.push(new Uint8Array(h.buffer),nb,d);
+  const g=new DataView(new ArrayBuffer(46));g.setUint32(0,0x02014b50,true);g.setUint16(4,20,true);g.setUint16(6,20,true);g.setUint16(8,0x0800,true);g.setUint16(14,0x21,true);g.setUint32(16,c,true);g.setUint32(20,d.length,true);g.setUint32(24,d.length,true);g.setUint16(28,nb.length,true);g.setUint32(42,off,true);
+  C.push(new Uint8Array(g.buffer),nb);off+=30+nb.length+d.length}
+ let cs=0;C.forEach(x=>cs+=x.length);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ return new Blob([...P,...C,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+function xlsx(title,h,rows){const X=v=>String(v??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+ const cell=(v,r,c,st)=>{const ref=String.fromCharCode(65+c)+(r+1),s=st?' s="1"':'';return typeof v==='number'?`<c r="${ref}"${s}><v>${v}</v></c>`:`<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`};
+ const all=[[title],h,...rows];const sd=all.map((r,i)=>`<row r="${i+1}">${r.map((v,c)=>cell(v,i,c,i<2)).join('')}</row>`).join('');
+ const ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',rn='http://schemas.openxmlformats.org/officeDocument/2006/relationships',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ return zip([['[Content_Types].xml',H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+ ['_rels/.rels',H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rn}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+ ['xl/workbook.xml',H+`<workbook ${ns} xmlns:r="${rn}"><sheets><sheet name="Rapport" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+ ['xl/_rels/workbook.xml.rels',H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rn}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rn}/styles" Target="styles.xml"/></Relationships>`],
+ ['xl/styles.xml',H+`<styleSheet ${ns}><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+ ['xl/worksheets/sheet1.xml',H+`<worksheet ${ns}><cols><col min="1" max="${h.length}" width="20" customWidth="1"/></cols><sheetData>${sd}</sheetData></worksheet>`]])}
+function pdfBlob(title,h,rows){const L=v=>String(v??'').replace(/[’‘]/g,"'").replace(/[—–→·]/g,'-').replace(/[^\x00-\xff]/g,'?'),E=t=>L(t).replace(/[\\()]/g,'\\$&');
+ const W=h.map((c,i)=>Math.min(32,Math.max(L(c).length,...rows.map(r=>L(r[i]).length))));const tw=W.reduce((a,b)=>a+b,0)+2*(h.length-1);
+ const fs=Math.max(5,Math.min(10,780/(0.6*tw))),lh=fs+4,per=Math.max(5,Math.floor((595-120)/lh));
+ const line=r=>r.map((v,i)=>{let t=L(v);if(t.length>W[i])t=t.slice(0,W[i]-1)+'.';return t.padEnd(W[i])}).join('  ');
+ const pg=[];for(let i=0;i<Math.max(rows.length,1);i+=per)pg.push(rows.slice(i,i+per));
+ const st=pg.map((c,p)=>{let s=`BT /F2 12 Tf 1 0 0 1 30 560 Tm (${E(title)}) Tj ET\nBT /F2 ${fs} Tf 1 0 0 1 30 530 Tm (${E(line(h))}) Tj ET\n`;
+  c.forEach((r,i)=>s+=`BT /F1 ${fs} Tf 1 0 0 1 30 ${530-lh*(i+1)} Tm (${E(line(r))}) Tj ET\n`);
+  return s+`BT /F1 8 Tf 1 0 0 1 30 20 Tm (Beauty Market - page ${p+1}/${pg.length}) Tj ET`});
+ let out='%PDF-1.4\n';const off=[];const add=s=>{off.push(out.length);out+=`${off.length} 0 obj\n${s}\nendobj\n`};
+ add('<</Type/Catalog/Pages 2 0 R>>');add(`<</Type/Pages/Kids[${st.map((_,i)=>`${5+2*i} 0 R`).join(' ')}]/Count ${st.length}>>`);
+ add('<</Type/Font/Subtype/Type1/BaseFont/Courier/Encoding/WinAnsiEncoding>>');add('<</Type/Font/Subtype/Type1/BaseFont/Courier-Bold/Encoding/WinAnsiEncoding>>');
+ st.forEach((c,i)=>{add(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 842 595]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${6+2*i} 0 R>>`);add(`<</Length ${c.length}>>\nstream\n${c}\nendstream`)});
+ const xr=out.length;out+=`xref\n0 ${off.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${off.length+1}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
+ return new Blob([Uint8Array.from(out,c=>c.charCodeAt(0))],{type:'application/pdf'})}
+// ---------- Copier les commandes scannées + CATHEDIS ----------
+const CPB=`<div class="row f"><button class=s onclick="cpCodes(0)">Copier les n°</button><button class=s onclick="cpCodes(1)">Copier avec détails</button></div>`;
+async function cpTxt(t,n){try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();if(!ok)return alert('Copie impossible')}alert('Copié ✅ ('+n+' commandes)')}
+function cpCodes(d){const r=(window._cd||[]).slice().sort((a,b)=>a.ts-b.ts);cpTxt(r.map(x=>d?[x.code,x.byName,x.date,hhmm(x.ts)].join('\t'):x.code).join('\n'),r.length)}
+function vCath(){R={a:today(),b:today()};A.innerHTML=hdr('Cathedis · '+ZONES[nav.z].n)+rangeUI()+'<div id=out class=c></div>';nav.load=loadCath;loadCath()}
+async function loadCath(){const rows=await qr(nav.z,'emballage'),day={};rows.forEach(r=>day[r.date]=(day[r.date]||0)+1);window._cd=rows;
+ const ds=Object.entries(day).sort().reverse(),n=rows.length;
+ $('#out').innerHTML=`<div class=kp><div>Commandes sorties<b>${n}</b></div><div>Jours<b>${ds.length}</b></div><div>Moyenne/jour<b>${ds.length?fmt(n/ds.length):0}</b></div></div><p class=muted>Calculé automatiquement d’après les scans d’emballage.</p>`+table(['Date','Commandes sorties'],ds)+CPB+XB;
+ setX('Cathedis · '+ZONES[nav.z].n,['Date','Commandes sorties'],ds,'cathedis')}
+// ---------- EMBALLAGE (scan) ----------
+// ---------- clavier du scanner : indépendant de la langue du clavier (AZERTY/QWERTY) ----------
+const KS={Minus:'-_',Equal:'=+',BracketLeft:'[{',BracketRight:']}',Backslash:'\\|',Semicolon:';:',Quote:'\'"',Comma:',<',Period:'.>',Slash:'/?',Backquote:'`~',Space:'  ',NumpadDecimal:'..',NumpadDivide:'//',NumpadMultiply:'**',NumpadSubtract:'--',NumpadAdd:'++'};
+const SD=')!@#$%^&*(';
+function usChar(e){const c=e.code||'',sh=e.shiftKey;let m;
+ if(m=c.match(/^Key([A-Z])$/)){const up=sh!==(e.getModifierState&&e.getModifierState('CapsLock'));return up?m[1]:m[1].toLowerCase()}
+ if(m=c.match(/^Digit(\d)$/))return sh?SD[+m[1]]:m[1];
+ if(m=c.match(/^Numpad(\d)$/))return m[1];
+ return KS[c]?KS[c][sh?1:0]:null}
+function kd(e){const sc=e.target;if(e.key==='Enter'||e.code==='Enter'||e.code==='NumpadEnter'||e.key==='Tab'){e.preventDefault();const v=sc.value.trim();sc.value='';scan(v);return}
+ if(e.ctrlKey||e.altKey||e.metaKey)return;const ch=usChar(e);if(ch!==null){e.preventDefault();sc.value+=ch}}
+const normCode=c=>{c=String(c||'').trim();const m=c.match(/^LD0*(\d+)$/i);return m?m[1]:c};
+let CAM=null,camLast={c:'',t:0};
+function stopCam(){if(CAM){CAM.run=false;CAM.stream.getTracks().forEach(t=>t.stop());CAM=null}}
+async function setMode(m){LS.set('bm_mode',m);stopCam();$('#m1').style.display=m==='cam'?'none':'block';$('#m2').style.display=m==='cam'?'block':'none';
+ $('#b1').className=m==='cam'?'s':'';$('#b2').className=m==='cam'?'':'s';
+ if(m!=='cam'){$('#sc').focus();return}
+ const cm=$('#cm');
+ if(!('BarcodeDetector' in window)||!navigator.mediaDevices){cm.textContent='Caméra non supportée sur ce navigateur : utilise Chrome, ou l’appareil scan.';return}
+ try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+  if(nav.s!=='mod'||$('#b2').className!==''){stream.getTracks().forEach(t=>t.stop());return}
+  const v=$('#vd');v.srcObject=stream;await v.play();
+  const sup=await BarcodeDetector.getSupportedFormats(),det=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','itf','codabar','data_matrix'].filter(x=>sup.includes(x))});
+  const c=CAM={stream,run:true};
+  const loop=async()=>{if(!c.run)return;try{const r=await det.detect(v);if(r.length){const code=String(r[0].rawValue).trim(),n=Date.now();
+    if(code&&(code!==camLast.c||n-camLast.t>3000)){camLast={c:code,t:n};if(navigator.vibrate)navigator.vibrate(60);scan(code)}}}catch(e){}setTimeout(loop,200)};loop()}
+ catch(e){cm.textContent='Caméra refusée : autorise l’accès à la caméra pour ce site dans le navigateur.'}}
+let mine=0;
+function vEmb(){const z=nav.z,adm=isAdm('emballage');mine=0;
+ A.innerHTML=hdr('Emballage · '+ZONES[z].n)+`<div class=c><div class="row f"><button id=b1 onclick="setMode('dev')">Appareil scan</button><button id=b2 class=s onclick="setMode('cam')">Caméra</button></div>
+ <div id=m1><input id=sc class=big placeholder="Scanner le ticket…" autocomplete=off inputmode=none></div>
+ <div id=m2 style="display:none"><video id=vd playsinline muted style="width:100%;border-radius:10px;background:#000;margin-top:6px"></video><div class=muted id=cm>Pointe la caméra vers le QR ou le code-barres.</div></div>
+ <div id=msg class=msg>Prêt à scanner</div><div class=muted>Scannés aujourd’hui par toi : <b id=mine>0</b></div></div>`+(adm?searchUI()+rangeUI()+'<div id=out class=c></div>':'');
+ const sc=$('#sc');sc.onkeydown=kd;setMode(LS.get('bm_mode')||'dev');
+ R={a:today(),b:today()};nav.load=loadEmb;qr(z,'emballage').then(r=>{mine=r.filter(x=>x.by===me.id).length;$('#mine').textContent=mine}).catch(()=>{});if(adm)loadEmb()}
+function say(t,ok){const m=$('#msg');m.className='msg '+(ok?'ok':'ko');m.textContent=t;$('#sc').focus()}
+async function scan(code){code=normCode(code);if(!code)return;code=code.replace(/\//g,'_');const z=nav.z,d=today();
+ say('⏳ '+code,1);
+ try{const j=await api({op:'scan',cid:z+'_'+code,cdata:{by:me.name,ts:Date.now()},eid:`${z}_emballage_${d}_${code}`,edata:{z,m:'emballage',date:d,code,by:me.id,byName:me.name,ts:Date.now()}});const dup=j.dup;
+  if(dup){beep();say(`❌ Déjà scanné (${dup.by}, ${hhmm(dup.ts)}) : ${code}`,0)}else{mine++;$('#mine').textContent=mine;beep(880,120);say('✅ '+code,1);if($('#out')&&nav.load===loadEmb)loadEmb()}}
+ catch(e){beep();say('Erreur : '+e.message,0)}}
+const searchUI=()=>`<div class=c><h3>Chercher une commande</h3><div class=row><input id=q placeholder="N° de commande (ou une partie)" onkeydown="if(event.key==='Enter')searchEmb()"><button onclick="searchEmb()">Chercher</button></div><div id=sr></div></div>`;
+async function searchEmb(){const q=normCode($('#q').value).toLowerCase();if(!q)return;const z=nav.z;
+ const all=await db.collection('entries').orderBy().startAt(`${z}_emballage_`).endAt(`${z}_emballage_\uf8ff`).get();
+ const r=all.docs.map(d=>d.data()).filter(x=>x.code.toLowerCase().includes(q)).sort((a,b)=>b.ts-a.ts);
+ $('#sr').innerHTML=r.length?`<div class=ok2>✅ ${r.length} résultat(s) : scannée</div>`+table(['Commande','Scanné par','Date','Heure'],r.slice(0,50).map(x=>[x.code,x.byName,x.date,hhmm(x.ts)])):'<div class=bad>❌ Jamais scannée (aucun résultat)</div>'}
+async function loadEmb(){const rows=await qr(nav.z,'emballage'),by={},day={};rows.forEach(r=>{by[r.byName]=(by[r.byName]||0)+1;day[r.date]=(day[r.date]||0)+1});
+ rows.sort((a,b)=>b.ts-a.ts);window._cd=rows;
+ $('#out').innerHTML=`<div class=kp><div>Total emballé<b>${rows.length}</b></div></div><h3 style="margin-top:12px">Par employé</h3>`+table(['Employé','Commandes'],Object.entries(by).sort((a,b)=>b[1]-a[1]))+
+ (Object.keys(day).length>1?`<h3 style="margin-top:14px">Par jour</h3>`+table(['Date','Commandes'],Object.entries(day).sort()):'')+
+ `<h3 style="margin-top:14px">Historique des scans</h3>`+table(['Commande','Employé','Date','Heure'],rows.slice(0,200).map(r=>[r.code,r.byName,r.date,hhmm(r.ts)]))+
+ CPB+XB;setX('Emballage · '+ZONES[nav.z].n,['Commande','Employé','Date','Heure'],rows.map(r=>[r.code,r.byName,r.date,hhmm(r.ts)]),'emballage')}
+
+// ---------- LIVRAISON ----------
+let L;
+async function vLiv(){const z=nav.z;L={livreur:'',date:today(),tours:[{c:'',l:'',r:'',m:''}],list:[]};R={a:today(),b:today()};
+ A.innerHTML=hdr('Livraison · '+ZONES[z].n)+`<div class=c><h3>Saisie du jour</h3><div class=row><select id=lv onchange="livLoad()"></select><button class=s onclick="addLiv()">+ livreur</button></div>
+ <input type=date id=ld value="${L.date}" onchange="livLoad()"><div id=tr></div><button class=s onclick="L.tours.push({c:'',l:'',r:'',m:''});drawTours()">+ Tournée</button>
+ <div id=lt class=muted></div><button onclick="saveLiv()">Enregistrer</button></div>`+rangeUI()+`<div class=c><select id=fl onchange="loadLiv()"></select></div><div id=out class=c></div>`;
+ const c=await db.collection('config').doc('liv_'+z).get();L.list=(c.exists&&c.data().list)||[];fillLv();fillFl();drawTours();nav.load=loadLiv;loadLiv()}
+function fillFl(){const v=$('#fl').value;$('#fl').innerHTML='<option value="">Tous les livreurs</option>'+L.list.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}
+function fillLv(){$('#lv').innerHTML='<option value="">— Choisir le livreur —</option>'+L.list.map(n=>`<option ${n===L.livreur?'selected':''}>${esc(n)}</option>`).join('')}
+async function addLiv(){const n=await askText('Nom du livreur ?');if(!n)return;L.list.push(n);L.livreur=n;
+ await db.collection('config').doc('liv_'+nav.z).set({list:L.list});fillLv();fillFl();livLoad()}
+const livId=()=>`${nav.z}_livraison_${L.date}_${slug(L.livreur)}`;
+async function livLoad(){L.livreur=$('#lv').value;L.date=$('#ld').value||today();L.tours=[{c:'',l:'',r:'',m:''}];
+ if(L.livreur){const d=await db.collection('entries').doc(livId()).get();if(d.exists)L.tours=d.data().tours.map(t=>({c:t.c,l:t.l,r:t.r,m:t.m}))}drawTours()}
+function drawTours(){$('#tr').innerHTML=L.tours.map((t,i)=>`<div class=muted>Tournée ${i+1}${L.tours.length>1?` <a href="#" onclick="L.tours.splice(${i},1);drawTours();return false" style="color:var(--ko)">supprimer</a>`:''}</div>
+ <div class=tour>${[['c','Cmd'],['l','Livrées'],['r','Retours'],['m','DH']].map(([k,p])=>`<input type=number inputmode=decimal min=0 placeholder="${p}" value="${t[k]}" oninput="L.tours[${i}].${k}=this.value;totL()">`).join('')}</div>`).join('');totL()}
+function totL(){const s=k=>L.tours.reduce((a,t)=>a+N(t[k]),0);$('#lt').textContent=`Total : ${s('c')} cmd · ${s('l')} livrées · ${s('r')} retours · ${fmt(s('m'))} DH`}
+async function saveLiv(){if(!L.livreur)return alert('Choisis un livreur');
+ const tours=L.tours.map(t=>({c:N(t.c),l:N(t.l),r:N(t.r),m:N(t.m)}));
+ if(tours.some(t=>t.l+t.r>t.c)&&!(await yes('Livrées + retours dépasse le nombre de commandes sur une tournée. Enregistrer quand même ?')))return;
+ await db.collection('entries').doc(livId()).set({z:nav.z,m:'livraison',date:L.date,livreur:L.livreur,tours,by:me.name,ts:Date.now()});
+ alert('Enregistré ✅');loadLiv()}
+async function loadLiv(){let rows=await qr(nav.z,'livraison');const f=$('#fl')?$('#fl').value:'';if(f)rows=rows.filter(r=>r.livreur===f);const g={};
+ rows.forEach(r=>{const o=g[r.livreur]=g[r.livreur]||{enc:0,t:0,c:0,l:0,r:0,d:new Set()};o.d.add(r.date);
+  r.tours.forEach(t=>{o.enc+=t.m;o.t++;o.c+=t.c;o.l+=t.l;o.r+=t.r})});
+ const T={enc:0,c:0,l:0,r:0};Object.values(g).forEach(o=>{T.enc+=o.enc;T.c+=o.c;T.l+=o.l;T.r+=o.r});
+ const body=Object.entries(g).sort((a,b)=>b[1].enc-a[1].enc).map(([n,o])=>[n,fmt(o.enc),o.t,o.c,o.l,o.r,(o.c?Math.round(o.l/o.c*100):0)+'%',o.d.size,o.d.size?fmt(o.enc/o.d.size):0]);
+ const h=['Livreur','Encaissé (DH)','Tournées','Cmd','Livrées','Retours','Taux','Jours','DH/jour'];
+ let det='';if(f){const dr=rows.sort((a,b)=>a.date<b.date?1:-1).map(r=>[r.date,r.tours.length,r.tours.reduce((a,t)=>a+t.c,0),r.tours.reduce((a,t)=>a+t.l,0),r.tours.reduce((a,t)=>a+t.r,0),fmt(r.tours.reduce((a,t)=>a+t.m,0))]);
+  det=`<h3 style="margin-top:14px">Détail par jour : ${esc(f)}</h3>`+table(['Date','Tournées','Cmd','Livrées','Retours','DH'],dr)}
+ $('#out').innerHTML=`<div class=kp><div>Encaissé<b>${fmt(T.enc)} DH</b></div><div>Livrées<b>${T.l}</b></div><div>Retours<b>${T.r}</b></div><div>Taux<b>${T.c?Math.round(T.l/T.c*100):0}%</b></div></div><br>`+table(h,body)+det+XB;setX('Livraison · '+ZONES[nav.z].n+(f?' · '+f:''),h,body,'livraison')}
+
+// ---------- TIRAGE ----------
+let TL=[];
+async function vTir(){const z=nav.z;R={a:today(),b:today()};
+ A.innerHTML=hdr('Tirage · '+ZONES[z].n)+`<div class=c><h3>Nouveau tirage</h3><input type=date id=td value="${today()}"><div class=row><select id=ta></select><button class=s onclick="addTir()">+ employé</button></div>
+ <input id=tc type=number inputmode=numeric placeholder="Commandes tirées"><input id=tr type=number inputmode=numeric placeholder="Revenues / non terminées (0 si tout est terminé)"><input id=tn placeholder="Note (optionnel)"><button onclick="saveTir()">Enregistrer le tirage</button></div>
+ <div class=c><h3>Commandes imprimées</h3><input type=date id=pd value="${today()}"><input id=pc type=number inputmode=numeric placeholder="Imprimées en plus (s’ajoute au total du jour)"><button onclick="savePrint()">Ajouter</button></div>`+rangeUI()+'<div class=c><select id=tf onchange="loadTir()"></select></div><div id=out class=c></div>';
+ const c=await db.collection('config').doc('tir_'+z).get();TL=(c.exists&&c.data().list)||[];fillTa();nav.load=loadTir;loadTir()}
+function fillTf(){const v=$('#tf').value;$('#tf').innerHTML='<option value="">Tous les employés</option>'+TL.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}
+function fillTa(){fillTf();$('#ta').innerHTML='<option value="">— Choisir l’employé —</option>'+TL.map(n=>`<option>${esc(n)}</option>`).join('')}
+async function addTir(){const n=await askText('Nom de l’employé ?');if(!n)return;TL.push(n);await db.collection('config').doc('tir_'+nav.z).set({list:TL});fillTa();$('#ta').value=n}
+async function saveTir(){const date=$('#td').value,ag=$('#ta').value;if(!ag||!date||!N($('#tc').value))return alert('Date + employé + nombre de commandes tirées');
+ const rej=N($('#tr').value);if(rej>N($('#tc').value))return alert('Les revenues ne peuvent pas dépasser les commandes tirées');
+ await db.collection('entries').doc(`${nav.z}_tirage_${date}_${slug(ag)}_${Date.now()}`).set({z:nav.z,m:'tirage',date,agent:ag,tires:N($('#tc').value),rej,fin:0,note:$('#tn').value,by:me.name,ts:Date.now()});
+ $('#tc').value=$('#tr').value=$('#tn').value='';alert('Enregistré ✅');loadTir()}
+async function settleTir(id){const d=await db.collection('entries').doc(id).get();if(!d.exists)return;const r=d.data(),left=(r.rej||0)-(r.fin||0);if(left<=0)return;
+ const v=await askText(`Combien ont été terminées parmi les ${left} revenues ? (écris ${left} pour tout)`);if(!v)return;const n=Math.min(left,Math.max(0,N(v)));if(!n)return;
+ await db.collection('entries').doc(id).set({...r,fin:(r.fin||0)+n});loadTir()}
+async function savePrint(){const date=$('#pd').value,n=N($('#pc').value);if(!date||!n)return alert('Date + nombre imprimé');
+ await db.collection('entries').doc(`${nav.z}_tirage_${date}_!imp_${Date.now()}`).set({z:nav.z,m:'tirage',kind:'print',date,n,by:me.name,ts:Date.now()});
+ const pre=`${nav.z}_tirage_${date}_!imp`,g=await db.collection('entries').orderBy().startAt(pre).endAt(pre+'\uf8ff').get();
+ const tot=g.docs.reduce((x,d)=>x+d.data().n,0);$('#pc').value='';alert(`Ajouté ✅ Total imprimées le ${date} : ${tot}`);loadTir()}
+async function delTir(id){if(!(await yes('Supprimer cette ligne ?')))return;await db.collection('entries').doc(id).delete();loadTir()}
+async function loadTir(){const rows=await qr(nav.z,'tirage'),f=$('#tf')?$('#tf').value:'',pr=rows.filter(r=>r.kind==='print'),all=rows.filter(r=>!r.kind),tr=f?all.filter(r=>r.agent===f):all;
+ const left=r=>(r.rej||0)-(r.fin||0),day={},emp={};
+ if(!f)pr.forEach(r=>{const d=day[r.date]=day[r.date]||{i:null,t:0,j:0};d.i=(d.i||0)+r.n});
+ tr.forEach(r=>{const d=day[r.date]=day[r.date]||{i:null,t:0,j:0};d.t+=r.tires;d.j+=left(r);const o=emp[r.agent]=emp[r.agent]||{n:0,t:0,j:0};o.n++;o.t+=r.tires;o.j+=left(r)});
+ let I=0,T=0,E=0,J=0;
+ const dh=f?['Date','Tirées','Revenues']:['Date','Imprimées','Tirées','Écart','Revenues'];
+ const db_=Object.entries(day).sort().reverse().map(([d,o])=>{T+=o.t;J+=o.j;if(!f&&o.i!==null){I+=o.i;E+=o.i-o.t}return f?[d,o.t,o.j]:[d,o.i===null?'—':o.i,o.t,o.i===null?'—':o.i-o.t,o.j]});
+ const eh=['Employé','Tirages','Commandes tirées','Revenues (restantes)'],eb=Object.entries(emp).sort((a,b)=>b[1].t-a[1].t).map(([n,o])=>[n,o.n,o.t,o.j]);
+ const dtab=f?table(dh,db_):`<div class=tw><table><tr>${dh.map(x=>`<th>${x}</th>`).join('')}</tr>${db_.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="${r[3]===0?'ok2':r[3]==='—'?'':'bad'}">${r[3]}</td><td class="${r[4]?'bad':'ok2'}">${r[4]}</td></tr>`).join('')}</table></div>`;
+ const hist=[...tr,...(f?[]:pr)].sort((a,b)=>b.ts-a.ts).slice(0,100).map(r=>{if(r.kind==='print')return`<tr><td>${r.date}</td><td>🖨 Impression</td><td>+${r.n}</td><td></td><td></td><td><a href="#" class=bad onclick="delTir('${r.id}');return false">✕</a></td></tr>`;
+  const l=left(r);return`<tr><td>${r.date}</td><td>${esc(r.agent)}</td><td>${r.tires}</td><td>${l>0?`<span class=bad>${l} revenue(s)</span> <a href="#" onclick="settleTir('${r.id}');return false">réglé ?</a>`:(r.rej?'✅ réglé':'✅ terminé')}</td><td>${esc(r.note||'')}</td><td><a href="#" class=bad onclick="delTir('${r.id}');return false">✕</a></td></tr>`}).join('');
+ $('#out').innerHTML=(f?`<h3>${esc(f)} : total de la période</h3><div class=kp><div>Tirées<b>${T}</b></div><div>Tirages<b>${tr.length}</b></div><div>Revenues<b class="${J?'bad':'ok2'}">${J}</b></div></div>`
+  :`<div class=kp><div>Imprimées<b>${I}</b></div><div>Tirées<b>${T}</b></div><div>Écart<b class="${E?'bad':'ok2'}">${E}</b></div><div>Revenues<b class="${J?'bad':'ok2'}">${J}</b></div></div>`)+
+ `<h3 style="margin-top:12px">Par jour${f?'':' (imprimées − tirées)'}</h3>${dtab}<h3 style="margin-top:14px">Par employé</h3>${table(eh,eb)}
+ <h3 style="margin-top:14px">Historique</h3><div class=tw><table><tr><th>Date</th><th>Employé</th><th>Tirées</th><th>Statut</th><th>Note</th><th></th></tr>${hist}</table></div>${XB}`;
+ setX('Tirage · '+ZONES[nav.z].n+(f?' · '+f:''),['Date','Employé','Tirées','Revenues','Réglées','Note'],tr.map(r=>[r.date,r.agent,r.tires,r.rej||0,r.fin||0,r.note||'']),'tirage')}
+
+// ---------- RAPPORT GÉNÉRAL (toutes les zones) ----------
+function vAll(){R={a:today(),b:today()};A.innerHTML=hdr('Rapport général')+rangeUI()+'<div id=out class=c>Chargement…</div>';nav.load=loadAll;loadAll()}
+const kv=(a,b,c='')=>`<div class=kv><span>${a}</span><b class="${c}">${b}</b></div>`;
+function zcard(n,o,mods){const tx=o.cm?Math.round(o.li/o.cm*100)+'%':'—';
+ return`<div class="zc${n==='TOTAL'?' tot':''}"><h4>${n==='TOTAL'?'Total toutes zones':n}</h4>
+ <div class=sec>Tirage</div><div class=g>${kv('Imprimées',o.im)}${kv('Tirées',o.ti)}${kv('Écart (imp. − tirées)',o.ec,o.ec?'bad':'ok2')}${kv('Revenues',o.rj,o.rj?'bad':'ok2')}</div>`
+ +(mods.includes('livraison')?`<div class=sec>Livraison</div><div class=g>${kv('Commandes',o.cm)}${kv('Livrées',o.li)}${kv('Retours',o.re,o.re?'bad':'')}${kv('Taux de livraison',tx)}</div><div class=g style="margin-top:6px">${kv('Encaissé',fmt(o.en)+' DH')}</div>`:'')
+ +(mods.includes('emballage')?`<div class=sec>Emballage et Cathedis</div><div class=g>${kv('Emballées',o.em)}${kv('Sorties Cathedis',o.em)}</div>`:'')+'</div>'}
+async function loadAll(){const zs=Object.keys(ZONES),jobs=[];zs.forEach(z=>ZONES[z].mods.forEach(m=>jobs.push(qr(z,m).then(r=>[z,m,r]))));
+ const [res,scr]=await Promise.all([Promise.all(jobs),qr('sc','service')]),Z={};zs.forEach(z=>Z[z]={ti:0,rj:0,im:0,ec:0,cm:0,li:0,re:0,en:0,em:0});const liv={},emb={},tir={};
+ res.forEach(([z,m,rows])=>{const o=Z[z];
+  if(m==='tirage'){const day={};rows.forEach(r=>{const d=day[r.date]=day[r.date]||{i:null,t:0};
+    if(r.kind==='print'){d.i=(d.i||0)+r.n;o.im+=r.n}else{const l=(r.rej||0)-(r.fin||0);d.t+=r.tires;o.ti+=r.tires;o.rj+=l;const t=tir[r.agent]=tir[r.agent]||{n:0,t:0,j:0};t.n++;t.t+=r.tires;t.j+=l}});
+   Object.values(day).forEach(d=>{if(d.i!==null)o.ec+=d.i-d.t})}
+  if(m==='livraison')rows.forEach(r=>{const k=r.livreur+' · '+ZONES[z].n,l=liv[k]=liv[k]||{c:0,l:0,r:0,m:0};r.tours.forEach(t=>{o.cm+=t.c;o.li+=t.l;o.re+=t.r;o.en+=t.m;l.c+=t.c;l.l+=t.l;l.r+=t.r;l.m+=t.m})});
+  if(m==='emballage')rows.forEach(r=>{o.em++;emb[r.byName]=(emb[r.byName]||0)+1})});
+ const h=['Zone','Imprimées','Tirées','Écart','Revenues','Cmd livraison','Livrées','Retours','Encaissé (DH)','Emballées','Cathedis'],T={ti:0,rj:0,im:0,ec:0,cm:0,li:0,re:0,en:0,em:0};
+ const body=zs.map(z=>{const o=Z[z];Object.keys(T).forEach(k=>T[k]+=o[k]);return[ZONES[z].n,o.im,o.ti,o.ec,o.rj,o.cm,o.li,o.re,fmt(o.en),ZONES[z].mods.includes('emballage')?o.em:'—',ZONES[z].mods.includes('cathedis')?o.em:'—']});
+ body.push(['TOTAL',T.im,T.ti,T.ec,T.rj,T.cm,T.li,T.re,fmt(T.en),T.em,zs.filter(z=>ZONES[z].mods.includes('cathedis')).reduce((x,z)=>x+Z[z].em,0)]);
+ const sorted=o=>Object.entries(o).sort((a,b)=>(b[1].t??b[1].m??b[1])-(a[1].t??a[1].m??a[1]));
+ $('#out').innerHTML=`${zcard('TOTAL',T,['tirage','livraison','emballage'])}${zs.map(z=>zcard(ZONES[z].n,Z[z],ZONES[z].mods)).join('')}${scCard(scr)}
+ <h3 style="margin-top:14px">Livreurs</h3>${table(['Livreur','Cmd','Livrées','Retours','Encaissé (DH)'],sorted(liv).map(([n,o])=>[n,o.c,o.l,o.r,fmt(o.m)]))}
+ <h3 style="margin-top:14px">Emballage par employé</h3>${table(['Employé','Commandes'],sorted(emb))}
+ <h3 style="margin-top:14px">Tirage par employé</h3>${table(['Employé','Tirages','Tirées','Revenues'],sorted(tir).map(([n,o])=>[n,o.n,o.t,o.j]))}${XB}`;
+ setX('Rapport général',h,body,'rapport_general')}
+
+// ---------- SERVICE CLIENT (cas / réclamations, comme ton Excel) ----------
+const SCZ={cathedis:'Cathedis',tng:'Tanger',rbt:'Rabat',fes:'Fès'};
+const SCT=[['Tirage',['Produit manquant','GIFT manquant','Retard','Erreur produit']],['SAV',['Produit remplacé','Retard','Produit supprimé']],['Vente',['Erreur adresse','Erreur numéro','Erreur quantité','Erreur produit']],['Livraison',['Retard','Comportement','Produit endommagé','Produit manquant','Erreur adresse','Erreur numéro']],['Autres',['Retard de résolution','Article périmé','Erreur coordonnées Cathedis','Commande traitée mais introuvable','Erreur de saisie des données','Mauvaise résolution','Erreur dépôt colis (employé)','Commande non conforme']]];
+let SCX=[];const canSC=()=>isSuper()||(me.role==='admin'&&me.task==='service');
+function fillSCT(){const v=$('#sct').value;$('#sct').innerHTML='<option value="">— Type de cas —</option>'+SCT.map(([g,l])=>`<optgroup label="${g}">${l.map(x=>{const t=(g==='Autres'?'':g.toUpperCase()+' - ')+x;return`<option ${t===v?'selected':''} value="${esc(t)}">${esc(x)}</option>`}).join('')}</optgroup>`).join('')+(SCX.length?`<optgroup label="Mes types">${SCX.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</optgroup>`:'')}
+async function addSCT(){const n=await askText('Nom du nouveau type de cas ?');if(!n)return;SCX.push(n);await db.collection('config').doc('sc_types').set({list:SCX});fillSCT();$('#sct').value=n}
+async function vSC(){R={a:today(),b:today()};const ta='style="width:100%;font:inherit;padding:10px;border-radius:9px;border:1px solid var(--line);margin:4px 0"';
+ A.innerHTML=hdr('Service client')+`<div class=c><h3>Nouveau cas</h3><input type=date id=scd value="${today()}"><div class=row><select id=sct></select><button class=s onclick="addSCT()">+ type</button></div>
+ <select id=scz>${Object.entries(SCZ).map(([k,v])=>`<option value=${k}>${v}</option>`).join('')}</select>
+ <textarea id=scn rows=2 ${ta} placeholder="N° des commandes (séparés par espace, virgule ou _)"></textarea><input id=sco placeholder="Note (optionnel)"><button onclick="saveSC()">Enregistrer</button></div>
+ <div class=c><h3>Chercher une commande</h3><div class=row><input id=scq placeholder="N° de commande" onkeydown="if(event.key==='Enter')searchSC()"><button onclick="searchSC()">Chercher</button></div><div id=scs></div></div>`+rangeUI()+'<div id=out class=c></div>';
+ const c=await db.collection('config').doc('sc_types').get();SCX=(c.exists&&c.data().list)||[];fillSCT();nav.load=loadSC;loadSC()}
+async function saveSC(){const date=$('#scd').value,type=$('#sct').value;if(!date||!type)return alert('Date + type de cas');
+ const cmds=$('#scn').value.split(/[\s,;_]+/).filter(Boolean);
+ await db.collection('entries').doc(`sc_service_${date}_${Date.now()}`).set({z:'sc',m:'service',date,type,zone:$('#scz').value,cmds,n:cmds.length||1,note:$('#sco').value,by:me.name,ts:Date.now()});
+ $('#scn').value=$('#sco').value='';alert('Enregistré ✅');loadSC()}
+async function searchSC(){const q=$('#scq').value.trim();if(!q)return;const g=await db.collection('entries').orderBy().startAt('sc_service_').endAt('sc_service_\uf8ff').get();
+ const r=g.docs.map(d=>d.data()).filter(x=>x.cmds.some(c=>c===q||c.includes(q))).sort((a,b)=>b.ts-a.ts);
+ $('#scs').innerHTML=r.length?`<div class=bad>${r.length} cas pour cette commande</div>`+table(['Date','Type','Zone','Par'],r.map(x=>[x.date,x.type,SCZ[x.zone],x.by])):'<div class=ok2>✅ Aucun cas pour cette commande</div>'}
+async function delSC(id){if(!(await yes('Supprimer ce cas ?')))return;await db.collection('entries').doc(id).delete();loadSC()}
+async function loadSC(){const rows=await qr('sc','service');rows.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts);
+ const K=Object.keys(SCZ),byT={},byD={};let tot=0,cm=0;
+ rows.forEach(r=>{tot+=r.n;cm+=r.cmds.length;const t=byT[r.type]=byT[r.type]||{};t[r.zone]=(t[r.zone]||0)+r.n;const d=byD[r.date]=byD[r.date]||{};d[r.zone]=(d[r.zone]||0)+r.n});
+ const sum=o=>K.reduce((a,k)=>a+(o[k]||0),0),mx=o=>[...K.map(k=>o[k]||0),sum(o)];
+ const th=['Cathedis','Tanger','Rabat','Fès','Total'];
+ const tb=Object.entries(byT).sort((a,b)=>sum(b[1])-sum(a[1])).map(([n,o])=>[n,...mx(o)]),db_=Object.entries(byD).sort().reverse().map(([d,o])=>[d,...mx(o)]);
+ const det=rows.map(r=>`<tr><td>${r.date}</td><td>${esc(r.type)}</td><td>${SCZ[r.zone]}</td><td>${r.cmds.length?esc(r.cmds.join(' · ')):'×'+r.n}</td><td>${esc(r.note||'')}</td><td><a href="#" class=bad onclick="delSC('${r.id}');return false">✕</a></td></tr>`).join('');
+ $('#out').innerHTML=`<div class=kp><div>Cas<b class="${tot?'bad':'ok2'}">${tot}</b></div><div>Commandes<b>${cm}</b></div></div>
+ <h3 style="margin-top:12px">Par type de cas</h3>${table(['Type',...th],tb)}<h3 style="margin-top:14px">Par jour</h3>${table(['Date',...th],db_)}
+ <h3 style="margin-top:14px">Détail</h3><div class=tw><table><tr><th>Date</th><th>Type</th><th>Zone</th><th>Commandes</th><th>Note</th><th></th></tr>${det}</table></div>${XB}`;
+ setX('Service client',['Date','Type','Zone','Nombre','Commandes','Note'],rows.map(r=>[r.date,r.type,SCZ[r.zone],r.n,r.cmds.join(' '),r.note||'']),'service_client')}
+function scCard(rows){const z={},t={};let n=0;rows.forEach(r=>{n+=r.n;z[r.zone]=(z[r.zone]||0)+r.n;t[r.type]=(t[r.type]||0)+r.n});const top=Object.entries(t).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ return`<div class=zc><h4>Service client</h4><div class=g>${kv('Cas au total',n,n?'bad':'ok2')}${Object.entries(SCZ).map(([k,v])=>kv(v,z[k]||0)).join('')}</div>${top.length?`<div class=sec>Les plus fréquents</div>`+table(['Type','Cas'],top):''}</div>`}
+// ---------- Sauvegarde / restauration ----------
+async function bkExport(){try{const j=await api({op:'dump'});await saveBlob(new Blob([JSON.stringify({v:1,date:today(),rows:j.rows})],{type:'application/json'}),`beauty-market-sauvegarde-${today()}.json`);LS.set('bm_bk',Date.now())}catch(e){alert(e.message)}}
+function bkImport(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{let o;try{o=JSON.parse(await i.files[0].text());if(!Array.isArray(o.rows))throw 0}catch(e){return alert('Fichier invalide')}
+ if(!(await yes(`Restaurer ${o.rows.length} lignes ? Les lignes existantes avec le même identifiant seront remplacées.`)))return;
+ try{for(let k=0;k<o.rows.length;k+=1500)await api({op:'restore',rows:o.rows.slice(k,k+1500)});alert('Restauré ✅ ('+o.rows.length+' lignes)')}catch(e){alert(e.message)}};i.click()}
+// ---------- UTILISATEURS (admin général) ----------
+async function vUsers(){A.innerHTML=hdr('Utilisateurs & accès')+`<div class=c><h3>Nouveau compte</h3><input id=un placeholder="Nom"><input id=up type=password inputmode=numeric placeholder="PIN (4 chiffres min.)">
+ <select id=ur onchange="$('#ut').style.display=this.value==='admin'?'block':'none'"><option value=employee>Employé (scan emballage seulement)</option><option value=admin>Admin d’une tâche</option><option value=super>Admin général</option></select>
+ <select id=ut style="display:none"><option value=livraison>Livraison</option><option value=tirage>Tirage</option><option value=emballage>Emballage</option><option value=service>Service client</option></select>
+ <select id=uz><option value=ht>Hors Tanger</option><option value=tng>Tanger</option><option value=rbt>Rabat</option><option value=fes>Fès</option><option value=all>Toutes les zones</option></select>
+ <button onclick="addUser()">Créer le compte</button></div><div class=c id=ul>Chargement…</div><div class=c><h3>Sauvegarde des données</h3><p class=muted>Une copie de tout (scans, tirage, livraison, service client). Garde-la sur ton téléphone ou Drive. Les comptes ne sont pas inclus : recrée-les si besoin.</p><button class=s onclick="bkExport()">Télécharger la sauvegarde</button><button class=s onclick="bkImport()">Restaurer une sauvegarde</button></div>`;listUsers()}
+async function listUsers(){const s=await db.collection('users').get();
+ $('#ul').innerHTML='<h3>Comptes</h3>'+s.docs.map(d=>{const u=d.data();return`<div class=row style="align-items:center;border-bottom:1px solid var(--line);padding:6px 0"><div><b>${esc(u.name)}</b><div class=muted>${u.role==='super'?'Admin général':u.role==='admin'?'Admin '+u.task:'Employé'} · ${u.zone==='all'?'toutes zones':ZONES[u.zone]?.n}</div></div>${d.id===me.id?'':`<button class=d onclick="delUser('${d.id}')">Retirer</button>`}</div>`}).join('')}
+async function addUser(){const n=$('#un').value.trim(),p=$('#up').value.trim(),role=$('#ur').value;if(!n||p.length<4)return alert('Nom + PIN (4 chiffres min.)');
+ try{await api({op:'adduser',name:n,pin:p,user:{name:n,role,task:role==='admin'?$('#ut').value:null,zone:role==='super'?'all':$('#uz').value}});$('#un').value=$('#up').value='';listUsers()}catch(e){alert(e.message)}}
+async function delUser(id){if(!(await yes('Retirer l’accès de ce compte ?')))return;try{await api({op:'deluser',uid:id});listUsers()}catch(e){alert(e.message)}}
+document.addEventListener('click',e=>{const x=$('#sc');if(x&&!e.target.closest('input,select,button,a,textarea,label'))x.focus()});
+</script></body></html>
