@@ -91,7 +91,7 @@ auth.onAuthStateChanged(async u=>{
 function vLogin(){A.innerHTML=`<div class=top><b>Beauty Market</b></div><div class=c><h3>Connexion</h3>
 <input id=ln placeholder="Nom" autocomplete=username><input id=lp type=password inputmode=numeric placeholder="Code PIN" autocomplete=current-password>
 <div class=muted style="color:var(--ko)">${loginMsg}</div><div id=srv class=muted>Vérification du serveur…</div><button onclick="doLogin()">Se connecter</button>
-<button class=s onclick="vSetup()">Première configuration (admin général)</button></div>`;loginMsg='';checkServer()}
+</div>`;loginMsg='';checkServer()}
 async function checkServer(){const set=(t,ok)=>{const e=$('#srv');if(e){e.textContent=t;e.style.color=ok?'var(--ok)':'var(--ko)'}};
  if(API.url.includes('COLLE')||API.key.includes('COLLE'))return set('⚠️ Tu dois coller ton URL et ta clé Supabase dans index.html (const API).',0);
  let r;try{r=await fetch(API.url.replace(/\/$/,'')+'/rest/v1/rpc/bm_api',{method:'POST',headers:{apikey:API.key,'Content-Type':'application/json'},body:JSON.stringify({p:{op:'ping'}})})}catch(e){return set('❌ URL incorrecte, ou pas d’internet.',0)}
@@ -102,12 +102,6 @@ async function checkServer(){const set=(t,ok)=>{const e=$('#srv');if(e){e.textCo
  set('❌ Erreur serveur : '+(j.message||r.status),0)}
 function doLogin(){const n=$('#ln').value.trim(),p=$('#lp').value.trim();if(!n||p.length<4)return alert('Nom + PIN (4 chiffres min.)');
  auth.signInWithEmailAndPassword(mail(n),pw(p)).catch(e=>{loginMsg=e.message==='bad'?'Nom ou PIN incorrect':e.message;vLogin()})}
-function vSetup(){A.innerHTML=`<div class=top><b>Première configuration</b></div><div class=c><p class=muted>À faire une seule fois : crée le compte de l’admin général.</p>
-<input id=sn placeholder="Ton nom"><input id=sp type=password inputmode=numeric placeholder="PIN (4 chiffres min.)">
-<button onclick="doSetup()">Créer l’admin général</button><button class=s onclick="render()">Retour</button></div>`}
-async function doSetup(){const n=$('#sn').value.trim(),p=$('#sp').value.trim();if(!n||p.length<4)return alert('Nom + PIN (4 chiffres min.)');
- try{const j=await api({op:'setup',name:n,pin:p});auth.keep(j);me={id:j.uid,...j.user};hist=[];nav={s:'home'};render()}catch(e){alert(e.message)}}
-
 // ---------- accueil / villes / zones ----------
 function vHome(){const cs=CITIES.filter(c=>c.zs.some(zoneOk));
  A.innerHTML=hdr('Beauty Market · '+esc(me.name))+(isSuper()&&Date.now()-(LS.get('bm_bk')||0)>7*864e5?`<div class=c style="color:var(--ko);font-weight:600">⚠️ Fais une sauvegarde : Utilisateurs & accès ← Sauvegarde des données.</div>`:'')+cs.map(c=>`<button class=card onclick="${c.zs.length>1?`go('city',{c:'${c.k}'})`:`go('zone',{z:'${c.zs[0]}'})`}">${c.n}${c.zs.length>1?'<small>Tanger · Hors Tanger</small>':''}</button>`).join('')
