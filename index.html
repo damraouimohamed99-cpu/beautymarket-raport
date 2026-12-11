@@ -22,7 +22,7 @@ button{background:var(--rose);color:#fff;border:0;font-weight:600}button.s{backg
 .card small{display:block;font-weight:400;color:var(--mut);font-size:13px}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
 .row.f button{flex:1}.bad{color:var(--ko);font-weight:700}.ok2{color:var(--ok);font-weight:700}.zc{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.zc h4{margin:0 0 4px;color:var(--rose);font-size:17px}.zc.tot{background:#fbf3f6;border-color:var(--rose)}.sec{font-size:12px;color:var(--mut);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.kv{background:#f8eef2;border-radius:8px;padding:8px}.kv span{display:block;font-size:12px;color:var(--mut)}.kv b{font-size:18px}.kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{flex:1;min-width:100px;background:#f8eef2;border-radius:10px;padding:10px}.kp b{display:block;font-size:20px}
-.tour{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tour input{padding:8px}
+.tour{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}label.chip{display:inline-flex;align-items:center;gap:6px;background:#f8eef2;border-radius:20px;padding:6px 12px;font-size:14px;margin:0}label.chip input{width:auto;margin:0;padding:0}.tour input{padding:8px}
 </style></head><body><div id="app"></div>
 <script>
 window.onerror=function(m){var a=document.getElementById('app');a.insertAdjacentHTML('afterbegin','<div style="margin:12px;padding:12px;border-radius:10px;background:#fbe5e2;color:#c0392b;font:14px system-ui">Erreur : '+m+'</div>')};
@@ -33,8 +33,8 @@ const API={url:"https://gycgnjdluimgvaybkajq.supabase.co",key:"sb_publishable_dj
 // ======================================================================================
 const MEM={};const LS={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return MEM[k]===undefined?null:JSON.parse(MEM[k])}},set(k,v){const j=JSON.stringify(v);try{localStorage.setItem(k,j)}catch(e){MEM[k]=j}},del(k){try{localStorage.removeItem(k)}catch(e){}delete MEM[k]}};
 let TOKEN=LS.get('bm_tok');
-async function api(p){if(TOKEN&&!p.token)p.token=TOKEN;let r;
- try{r=await fetch(API.url.replace(/\/$/,'')+'/rest/v1/rpc/bm_api',{method:'POST',headers:{apikey:API.key,'Content-Type':'application/json'},body:JSON.stringify({p})})}catch(e){throw Error('Pas de connexion internet')}
+async function api(p,fn='bm_api'){if(TOKEN&&!p.token)p.token=TOKEN;let r;
+ try{r=await fetch(API.url.replace(/\/$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:API.key,'Content-Type':'application/json'},body:JSON.stringify({p})})}catch(e){throw Error('Pas de connexion internet')}
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.message||'Erreur serveur ('+r.status+')');
  if(j.err==='session'){TOKEN=null;LS.del('bm_tok');LS.del('bm_uid');auth.fire();throw Error('Session expirée, reconnecte-toi')}
  if(j.err)throw Error(j.err);return j}
@@ -70,9 +70,14 @@ const askText=m=>dlg(m,true),yes=m=>dlg(m,false);
 window.alert=m=>{const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2b1b24;color:#fff;padding:12px 18px;border-radius:10px;z-index:99;max-width:90%;text-align:center';document.body.appendChild(t);setTimeout(()=>t.remove(),2800)};
 // ---------- accès ----------
 const isSuper=()=>me.role==='super';
-function canMod(z,m){if(!ZONES[z].mods.includes(m))return false;if(!isSuper()&&me.zone!=='all'&&me.zone!==z)return false;
- if(isSuper())return true;if(me.role==='admin')return m==='cathedis'?['livraison','emballage'].includes(me.task):me.task===m;return m==='emballage'}
-const isAdm=m=>isSuper()||(me.role==='admin'&&me.task===m);
+function permsOf(u){if(u.role==='super')return null;if(Array.isArray(u.perms))return u.perms;
+ const zs=u.zone==='all'?Object.keys(ZONES):[u.zone],p=[];
+ if(u.role==='employee'){zs.forEach(z=>{if(ZONES[z]&&ZONES[z].mods.includes('emballage'))p.push(z+':emballage')});return p}
+ zs.forEach(z=>{if(!ZONES[z])return;ZONES[z].mods.forEach(m=>{if(u.task===m||(m==='cathedis'&&['livraison','emballage'].includes(u.task)))p.push(z+':'+m)})});
+ if(u.task==='service')p.push('sc');return p}
+const hasP=k=>isSuper()||(permsOf(me)||[]).includes(k);
+function canMod(z,m){return ZONES[z].mods.includes(m)&&hasP(z+':'+m)}
+const isAdm=m=>isSuper()||me.role==='admin';
 const zoneOk=z=>ZONES[z].mods.some(m=>canMod(z,m));
 
 // ---------- navigation ----------
@@ -189,19 +194,32 @@ function kd(e){const sc=e.target;if(e.key==='Enter'||e.code==='Enter'||e.code===
 const normCode=c=>{c=String(c||'').trim();const m=c.match(/^LD0*(\d+)$/i);return m?m[1]:c};
 let CAM=null,camLast={c:'',t:0};
 function stopCam(){if(CAM){CAM.run=false;CAM.stream.getTracks().forEach(t=>t.stop());CAM=null}}
+let ZXP=null;
+function loadZX(){return ZXP||(ZXP=new Promise(res=>{const U=['https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js','https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'];let i=0;
+ const nx=()=>{if(window.ZXing)return res(window.ZXing);if(i>=U.length){ZXP=null;return res(null)}const s=document.createElement('script');s.src=U[i++];s.onload=nx;s.onerror=nx;document.head.appendChild(s)};nx()}))}
+function zxDecoder(ZX){const F=ZX.BarcodeFormat,h=new Map();h.set(ZX.DecodeHintType.POSSIBLE_FORMATS,[F.QR_CODE,F.CODE_39,F.CODE_128,F.EAN_13,F.EAN_8,F.UPC_A,F.ITF,F.CODABAR,F.DATA_MATRIX]);h.set(ZX.DecodeHintType.TRY_HARDER,true);
+ const r=new ZX.MultiFormatReader();r.setHints(h);const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+ return v=>{const w=v.videoWidth,hh=v.videoHeight;if(!w)return null;const k=Math.min(1,1000/w);cv.width=Math.round(w*k);cv.height=Math.round(hh*k);cx.drawImage(v,0,0,cv.width,cv.height);
+  try{return r.decode(new ZX.BinaryBitmap(new ZX.HybridBinarizer(new ZX.HTMLCanvasElementLuminanceSource(cv)))).getText()}catch(e){return null}}}
 async function setMode(m){LS.set('bm_mode',m);stopCam();$('#m1').style.display=m==='cam'?'none':'block';$('#m2').style.display=m==='cam'?'block':'none';
  $('#b1').className=m==='cam'?'s':'';$('#b2').className=m==='cam'?'':'s';
  if(m!=='cam'){$('#sc').focus();return}
- const cm=$('#cm');
- if(!('BarcodeDetector' in window)||!navigator.mediaDevices){cm.textContent='Caméra non supportée sur ce navigateur : utilise Chrome, ou l’appareil scan.';return}
- try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-  if(nav.s!=='mod'||$('#b2').className!==''){stream.getTracks().forEach(t=>t.stop());return}
-  const v=$('#vd');v.srcObject=stream;await v.play();
-  const sup=await BarcodeDetector.getSupportedFormats(),det=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','itf','codabar','data_matrix'].filter(x=>sup.includes(x))});
+ const cm=$('#cm'),idle='Pointe la caméra vers le QR ou le code-barres.';cm.textContent=idle;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){cm.textContent='Caméra non disponible : ouvre l’app depuis le lien https, ou utilise l’appareil scan.';return}
+ const still=()=>nav.s==='mod'&&$('#b2')&&$('#b2').className==='';
+ try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+  if(!still()){stream.getTracks().forEach(t=>t.stop());return}
+  const v=$('#vd');v.setAttribute('playsinline','');v.muted=true;v.srcObject=stream;await v.play();
+  let read;
+  if('BarcodeDetector' in window){const sup=await BarcodeDetector.getSupportedFormats(),det=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','itf','codabar','data_matrix'].filter(x=>sup.includes(x))});
+   read=async()=>{const r=await det.detect(v);return r.length?String(r[0].rawValue).trim():null}}
+  else{cm.textContent='Chargement du lecteur…';const ZX=await loadZX();
+   if(!ZX){stream.getTracks().forEach(t=>t.stop());cm.textContent='Lecteur indisponible (internet ?). Utilise l’appareil scan.';return}
+   const dec=zxDecoder(ZX);read=async()=>{const t=dec(v);return t?t.trim():null};if(still())cm.textContent=idle}
+  if(!still()){stream.getTracks().forEach(t=>t.stop());return}
   const c=CAM={stream,run:true};
-  const loop=async()=>{if(!c.run)return;try{const r=await det.detect(v);if(r.length){const code=String(r[0].rawValue).trim(),n=Date.now();
-    if(code&&(code!==camLast.c||n-camLast.t>3000)){camLast={c:code,t:n};if(navigator.vibrate)navigator.vibrate(60);scan(code)}}}catch(e){}setTimeout(loop,200)};loop()}
- catch(e){cm.textContent='Caméra refusée : autorise l’accès à la caméra pour ce site dans le navigateur.'}}
+  const loop=async()=>{if(!c.run)return;try{const code=await read(),n=Date.now();if(code&&(code!==camLast.c||n-camLast.t>3000)){camLast={c:code,t:n};if(navigator.vibrate)navigator.vibrate(60);scan(code)}}catch(e){}setTimeout(loop,220)};loop()}
+ catch(e){cm.textContent='Caméra refusée : autorise l’accès à la caméra pour ce site dans les réglages.'}}
 let mine=0;
 function vEmb(){const z=nav.z,adm=isAdm('emballage');mine=0;
  A.innerHTML=hdr('Emballage · '+ZONES[z].n)+`<div class=c><div class="row f"><button id=b1 onclick="setMode('dev')">Appareil scan</button><button id=b2 class=s onclick="setMode('cam')">Caméra</button></div>
@@ -230,9 +248,9 @@ async function loadEmb(){const rows=await qr(nav.z,'emballage'),by={},day={};row
 
 // ---------- LIVRAISON ----------
 let L;
-async function vLiv(){const z=nav.z;L={livreur:'',date:today(),tours:[{c:'',l:'',r:'',m:''}],list:[]};R={a:today(),b:today()};
+async function vLiv(){const z=nav.z;L={livreur:'',date:today(),tours:[{c:'',l:'',r:'',e:'',m:''}],list:[]};R={a:today(),b:today()};
  A.innerHTML=hdr('Livraison · '+ZONES[z].n)+`<div class=c><h3>Saisie du jour</h3><div class=row><select id=lv onchange="livLoad()"></select><button class=s onclick="addLiv()">+ livreur</button></div>
- <input type=date id=ld value="${L.date}" onchange="livLoad()"><div id=tr></div><button class=s onclick="L.tours.push({c:'',l:'',r:'',m:''});drawTours()">+ Tournée</button>
+ <input type=date id=ld value="${L.date}" onchange="livLoad()"><div id=tr></div><button class=s onclick="L.tours.push({c:'',l:'',r:'',e:'',m:''});drawTours()">+ Tournée</button>
  <div id=lt class=muted></div><button onclick="saveLiv()">Enregistrer</button></div>`+rangeUI()+`<div class=c><select id=fl onchange="loadLiv()"></select></div><div id=out class=c></div>`;
  const c=await db.collection('config').doc('liv_'+z).get();L.list=(c.exists&&c.data().list)||[];fillLv();fillFl();drawTours();nav.load=loadLiv;loadLiv()}
 function fillFl(){const v=$('#fl').value;$('#fl').innerHTML='<option value="">Tous les livreurs</option>'+L.list.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}
@@ -240,40 +258,44 @@ function fillLv(){$('#lv').innerHTML='<option value="">— Choisir le livreur �
 async function addLiv(){const n=await askText('Nom du livreur ?');if(!n)return;L.list.push(n);L.livreur=n;
  await db.collection('config').doc('liv_'+nav.z).set({list:L.list});fillLv();fillFl();livLoad()}
 const livId=()=>`${nav.z}_livraison_${L.date}_${slug(L.livreur)}`;
-async function livLoad(){L.livreur=$('#lv').value;L.date=$('#ld').value||today();L.tours=[{c:'',l:'',r:'',m:''}];
- if(L.livreur){const d=await db.collection('entries').doc(livId()).get();if(d.exists)L.tours=d.data().tours.map(t=>({c:t.c,l:t.l,r:t.r,m:t.m}))}drawTours()}
+async function livLoad(){L.livreur=$('#lv').value;L.date=$('#ld').value||today();L.tours=[{c:'',l:'',r:'',e:'',m:''}];
+ if(L.livreur){const d=await db.collection('entries').doc(livId()).get();if(d.exists)L.tours=d.data().tours.map(t=>({c:t.c,l:t.l,r:t.r,e:t.e||'',m:t.m}))}drawTours()}
 function drawTours(){$('#tr').innerHTML=L.tours.map((t,i)=>`<div class=muted>Tournée ${i+1}${L.tours.length>1?` <a href="#" onclick="L.tours.splice(${i},1);drawTours();return false" style="color:var(--ko)">supprimer</a>`:''}</div>
- <div class=tour>${[['c','Cmd'],['l','Livrées'],['r','Retours'],['m','DH']].map(([k,p])=>`<input type=number inputmode=decimal min=0 placeholder="${p}" value="${t[k]}" oninput="L.tours[${i}].${k}=this.value;totL()">`).join('')}</div>`).join('');totL()}
-function totL(){const s=k=>L.tours.reduce((a,t)=>a+N(t[k]),0);$('#lt').textContent=`Total : ${s('c')} cmd · ${s('l')} livrées · ${s('r')} retours · ${fmt(s('m'))} DH`}
+ <div class=tour>${[['c','Cmd'],['l','Livrées'],['r','Retours'],['e','Retour échoué'],['m','DH']].map(([k,p])=>`<input type=number inputmode=decimal min=0 placeholder="${p}" value="${t[k]}" oninput="L.tours[${i}].${k}=this.value;totL()">`).join('')}</div>`).join('');totL()}
+function totL(){const s=k=>L.tours.reduce((a,t)=>a+N(t[k]),0);$('#lt').textContent=`Total : ${s('c')} cmd · ${s('l')} livrées · ${s('r')} retours · ${s('e')} échoués · ${fmt(s('m'))} DH`}
 async function saveLiv(){if(!L.livreur)return alert('Choisis un livreur');
- const tours=L.tours.map(t=>({c:N(t.c),l:N(t.l),r:N(t.r),m:N(t.m)}));
- if(tours.some(t=>t.l+t.r>t.c)&&!(await yes('Livrées + retours dépasse le nombre de commandes sur une tournée. Enregistrer quand même ?')))return;
+ const tours=L.tours.map(t=>({c:N(t.c),l:N(t.l),r:N(t.r),e:N(t.e),m:N(t.m)}));
+ if(tours.some(t=>t.l+t.r+t.e>t.c)&&!(await yes('Livrées + retours dépasse le nombre de commandes sur une tournée. Enregistrer quand même ?')))return;
  await db.collection('entries').doc(livId()).set({z:nav.z,m:'livraison',date:L.date,livreur:L.livreur,tours,by:me.name,ts:Date.now()});
  alert('Enregistré ✅');loadLiv()}
 async function loadLiv(){let rows=await qr(nav.z,'livraison');const f=$('#fl')?$('#fl').value:'';if(f)rows=rows.filter(r=>r.livreur===f);const g={};
- rows.forEach(r=>{const o=g[r.livreur]=g[r.livreur]||{enc:0,t:0,c:0,l:0,r:0,d:new Set()};o.d.add(r.date);
-  r.tours.forEach(t=>{o.enc+=t.m;o.t++;o.c+=t.c;o.l+=t.l;o.r+=t.r})});
- const T={enc:0,c:0,l:0,r:0};Object.values(g).forEach(o=>{T.enc+=o.enc;T.c+=o.c;T.l+=o.l;T.r+=o.r});
- const body=Object.entries(g).sort((a,b)=>b[1].enc-a[1].enc).map(([n,o])=>[n,fmt(o.enc),o.t,o.c,o.l,o.r,(o.c?Math.round(o.l/o.c*100):0)+'%',o.d.size,o.d.size?fmt(o.enc/o.d.size):0]);
- const h=['Livreur','Encaissé (DH)','Tournées','Cmd','Livrées','Retours','Taux','Jours','DH/jour'];
- let det='';if(f){const dr=rows.sort((a,b)=>a.date<b.date?1:-1).map(r=>[r.date,r.tours.length,r.tours.reduce((a,t)=>a+t.c,0),r.tours.reduce((a,t)=>a+t.l,0),r.tours.reduce((a,t)=>a+t.r,0),fmt(r.tours.reduce((a,t)=>a+t.m,0))]);
-  det=`<h3 style="margin-top:14px">Détail par jour : ${esc(f)}</h3>`+table(['Date','Tournées','Cmd','Livrées','Retours','DH'],dr)}
- $('#out').innerHTML=`<div class=kp><div>Encaissé<b>${fmt(T.enc)} DH</b></div><div>Livrées<b>${T.l}</b></div><div>Retours<b>${T.r}</b></div><div>Taux<b>${T.c?Math.round(T.l/T.c*100):0}%</b></div></div><br>`+table(h,body)+det+XB;setX('Livraison · '+ZONES[nav.z].n+(f?' · '+f:''),h,body,'livraison')}
+ rows.forEach(r=>{const o=g[r.livreur]=g[r.livreur]||{enc:0,t:0,c:0,l:0,r:0,e:0,d:new Set()};o.d.add(r.date);
+  r.tours.forEach(t=>{o.enc+=t.m;o.t++;o.c+=t.c;o.l+=t.l;o.r+=t.r;o.e+=t.e||0})});
+ const T={enc:0,c:0,l:0,r:0,e:0};Object.values(g).forEach(o=>{T.enc+=o.enc;T.c+=o.c;T.l+=o.l;T.r+=o.r;T.e+=o.e});
+ const body=Object.entries(g).sort((a,b)=>b[1].enc-a[1].enc).map(([n,o])=>[n,fmt(o.enc),o.t,o.c,o.l,o.r,o.e,(o.c?Math.round(o.l/o.c*100):0)+'%',o.d.size,o.d.size?fmt(o.enc/o.d.size):0]);
+ const h=['Livreur','Encaissé (DH)','Tournées','Cmd','Livrées','Retours','Retour échoué','Taux','Jours','DH/jour'];
+ let det='';if(f){const dr=rows.sort((a,b)=>a.date<b.date?1:-1).map(r=>[r.date,r.tours.length,r.tours.reduce((a,t)=>a+t.c,0),r.tours.reduce((a,t)=>a+t.l,0),r.tours.reduce((a,t)=>a+t.r,0),r.tours.reduce((a,t)=>a+(t.e||0),0),fmt(r.tours.reduce((a,t)=>a+t.m,0))]);
+  det=`<h3 style="margin-top:14px">Détail par jour : ${esc(f)}</h3>`+table(['Date','Tournées','Cmd','Livrées','Retours','Retour échoué','DH'],dr)}
+ $('#out').innerHTML=`<div class=kp><div>Encaissé<b>${fmt(T.enc)} DH</b></div><div>Livrées<b>${T.l}</b></div><div>Retours<b>${T.r}</b></div><div>Retour échoué<b class="${T.e?'bad':''}">${T.e}</b></div><div>Taux<b>${T.c?Math.round(T.l/T.c*100):0}%</b></div></div><br>`+table(h,body)+det+XB;setX('Livraison · '+ZONES[nav.z].n+(f?' · '+f:''),h,body,'livraison')}
 
 // ---------- TIRAGE ----------
 let TL=[];
 async function vTir(){const z=nav.z;R={a:today(),b:today()};
  A.innerHTML=hdr('Tirage · '+ZONES[z].n)+`<div class=c><h3>Nouveau tirage</h3><input type=date id=td value="${today()}"><div class=row><select id=ta></select><button class=s onclick="addTir()">+ employé</button></div>
- <input id=tc type=number inputmode=numeric placeholder="Commandes tirées"><input id=tr type=number inputmode=numeric placeholder="Revenues / non terminées (0 si tout est terminé)"><input id=tn placeholder="Note (optionnel)"><button onclick="saveTir()">Enregistrer le tirage</button></div>
- <div class=c><h3>Commandes imprimées</h3><input type=date id=pd value="${today()}"><input id=pc type=number inputmode=numeric placeholder="Imprimées en plus (s’ajoute au total du jour)"><button onclick="savePrint()">Ajouter</button></div>`+rangeUI()+'<div class=c><select id=tf onchange="loadTir()"></select></div><div id=out class=c></div>';
+ <input id=tc type=number inputmode=numeric placeholder="Commandes tirées"><input id=tn placeholder="Note (optionnel)"><button onclick="saveTir()">Enregistrer le tirage</button></div>
+ <div class=c><h3>Commandes imprimées</h3><input type=date id=pd value="${today()}"><input id=pc type=number inputmode=numeric placeholder="Imprimées en plus (s’ajoute au total du jour)"><button onclick="savePrint()">Ajouter</button></div>
+ <div class=c><h3>Revenues (commandes revenues)</h3><input type=date id=rvd value="${today()}"><select id=rva></select><input id=rvn type=number inputmode=numeric placeholder="Nombre de commandes revenues"><input id=rvo placeholder="Note (optionnel)"><button onclick="saveRev()">Enregistrer les revenues</button></div>`+rangeUI()+'<div class=c><select id=tf onchange="loadTir()"></select></div><div id=out class=c></div>';
  const c=await db.collection('config').doc('tir_'+z).get();TL=(c.exists&&c.data().list)||[];fillTa();nav.load=loadTir;loadTir()}
 function fillTf(){const v=$('#tf').value;$('#tf').innerHTML='<option value="">Tous les employés</option>'+TL.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}
-function fillTa(){fillTf();$('#ta').innerHTML='<option value="">— Choisir l’employé —</option>'+TL.map(n=>`<option>${esc(n)}</option>`).join('')}
+function fillTa(){fillTf();const o='<option value="">— Choisir l’employé —</option>'+TL.map(n=>`<option>${esc(n)}</option>`).join('');$('#ta').innerHTML=o;$('#rva').innerHTML=o}
 async function addTir(){const n=await askText('Nom de l’employé ?');if(!n)return;TL.push(n);await db.collection('config').doc('tir_'+nav.z).set({list:TL});fillTa();$('#ta').value=n}
 async function saveTir(){const date=$('#td').value,ag=$('#ta').value;if(!ag||!date||!N($('#tc').value))return alert('Date + employé + nombre de commandes tirées');
- const rej=N($('#tr').value);if(rej>N($('#tc').value))return alert('Les revenues ne peuvent pas dépasser les commandes tirées');
+ const rej=0;
  await db.collection('entries').doc(`${nav.z}_tirage_${date}_${slug(ag)}_${Date.now()}`).set({z:nav.z,m:'tirage',date,agent:ag,tires:N($('#tc').value),rej,fin:0,note:$('#tn').value,by:me.name,ts:Date.now()});
- $('#tc').value=$('#tr').value=$('#tn').value='';alert('Enregistré ✅');loadTir()}
+ $('#tc').value=$('#tn').value='';alert('Enregistré ✅');loadTir()}
+async function saveRev(){const date=$('#rvd').value,ag=$('#rva').value,n=N($('#rvn').value);if(!date||!ag||!n)return alert('Date + employé + nombre de commandes revenues');
+ await db.collection('entries').doc(`${nav.z}_tirage_${date}_!rev_${Date.now()}`).set({z:nav.z,m:'tirage',kind:'rev',date,agent:ag,rej:n,fin:0,note:$('#rvo').value,by:me.name,ts:Date.now()});
+ $('#rvn').value=$('#rvo').value='';alert('Enregistré ✅');loadTir()}
 async function settleTir(id){const d=await db.collection('entries').doc(id).get();if(!d.exists)return;const r=d.data(),left=(r.rej||0)-(r.fin||0);if(left<=0)return;
  const v=await askText(`Combien ont été terminées parmi les ${left} revenues ? (écris ${left} pour tout)`);if(!v)return;const n=Math.min(left,Math.max(0,N(v)));if(!n)return;
  await db.collection('entries').doc(id).set({...r,fin:(r.fin||0)+n});loadTir()}
@@ -282,22 +304,25 @@ async function savePrint(){const date=$('#pd').value,n=N($('#pc').value);if(!dat
  const pre=`${nav.z}_tirage_${date}_!imp`,g=await db.collection('entries').orderBy().startAt(pre).endAt(pre+'\uf8ff').get();
  const tot=g.docs.reduce((x,d)=>x+d.data().n,0);$('#pc').value='';alert(`Ajouté ✅ Total imprimées le ${date} : ${tot}`);loadTir()}
 async function delTir(id){if(!(await yes('Supprimer cette ligne ?')))return;await db.collection('entries').doc(id).delete();loadTir()}
-async function loadTir(){const rows=await qr(nav.z,'tirage'),f=$('#tf')?$('#tf').value:'',pr=rows.filter(r=>r.kind==='print'),all=rows.filter(r=>!r.kind),tr=f?all.filter(r=>r.agent===f):all;
- const left=r=>(r.rej||0)-(r.fin||0),day={},emp={};
- if(!f)pr.forEach(r=>{const d=day[r.date]=day[r.date]||{i:null,t:0,j:0};d.i=(d.i||0)+r.n});
- tr.forEach(r=>{const d=day[r.date]=day[r.date]||{i:null,t:0,j:0};d.t+=r.tires;d.j+=left(r);const o=emp[r.agent]=emp[r.agent]||{n:0,t:0,j:0};o.n++;o.t+=r.tires;o.j+=left(r)});
- let I=0,T=0,E=0,J=0;
+async function loadTir(){const rows=await qr(nav.z,'tirage'),f=$('#tf')?$('#tf').value:'',pr=rows.filter(r=>r.kind==='print'),rv0=rows.filter(r=>r.kind==='rev'),all=rows.filter(r=>!r.kind),tr=f?all.filter(r=>r.agent===f):all,rv=f?rv0.filter(r=>r.agent===f):rv0;
+ const left=r=>(r.rej||0)-(r.fin||0),day={},emp={},D=d=>day[d]=day[d]||{i:null,t:0,j:0},E=a=>emp[a]=emp[a]||{n:0,t:0,j:0};
+ if(!f)pr.forEach(r=>{const d=D(r.date);d.i=(d.i||0)+r.n});
+ tr.forEach(r=>{const d=D(r.date);d.t+=r.tires;d.j+=left(r);const o=E(r.agent);o.n++;o.t+=r.tires;o.j+=left(r)});
+ rv.forEach(r=>{D(r.date).j+=left(r);E(r.agent).j+=left(r)});
+ let I=0,T=0,E2=0,J=0;
  const dh=f?['Date','Tirées','Revenues']:['Date','Imprimées','Tirées','Écart','Revenues'];
- const db_=Object.entries(day).sort().reverse().map(([d,o])=>{T+=o.t;J+=o.j;if(!f&&o.i!==null){I+=o.i;E+=o.i-o.t}return f?[d,o.t,o.j]:[d,o.i===null?'—':o.i,o.t,o.i===null?'—':o.i-o.t,o.j]});
+ const db_=Object.entries(day).sort().reverse().map(([d,o])=>{T+=o.t;J+=o.j;if(!f&&o.i!==null){I+=o.i;E2+=o.i-o.t}return f?[d,o.t,o.j]:[d,o.i===null?'—':o.i,o.t,o.i===null?'—':o.i-o.t,o.j]});
  const eh=['Employé','Tirages','Commandes tirées','Revenues (restantes)'],eb=Object.entries(emp).sort((a,b)=>b[1].t-a[1].t).map(([n,o])=>[n,o.n,o.t,o.j]);
  const dtab=f?table(dh,db_):`<div class=tw><table><tr>${dh.map(x=>`<th>${x}</th>`).join('')}</tr>${db_.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="${r[3]===0?'ok2':r[3]==='—'?'':'bad'}">${r[3]}</td><td class="${r[4]?'bad':'ok2'}">${r[4]}</td></tr>`).join('')}</table></div>`;
- const hist=[...tr,...(f?[]:pr)].sort((a,b)=>b.ts-a.ts).slice(0,100).map(r=>{if(r.kind==='print')return`<tr><td>${r.date}</td><td>🖨 Impression</td><td>+${r.n}</td><td></td><td></td><td><a href="#" class=bad onclick="delTir('${r.id}');return false">✕</a></td></tr>`;
-  const l=left(r);return`<tr><td>${r.date}</td><td>${esc(r.agent)}</td><td>${r.tires}</td><td>${l>0?`<span class=bad>${l} revenue(s)</span> <a href="#" onclick="settleTir('${r.id}');return false">réglé ?</a>`:(r.rej?'✅ réglé':'✅ terminé')}</td><td>${esc(r.note||'')}</td><td><a href="#" class=bad onclick="delTir('${r.id}');return false">✕</a></td></tr>`}).join('');
+ const hist=[...tr,...rv,...(f?[]:pr)].sort((a,b)=>b.ts-a.ts).slice(0,100).map(r=>{const x=`<a href="#" class=bad onclick="delTir('${r.id}');return false">✕</a>`;
+  if(r.kind==='print')return`<tr><td>${r.date}</td><td>🖨 Impression</td><td>+${r.n}</td><td></td><td></td><td>${x}</td></tr>`;
+  const l=left(r),st=l>0?`<span class=bad>${l} revenue(s)</span> <a href="#" onclick="settleTir('${r.id}');return false">réglé ?</a>`:(r.rej?'✅ réglé':'✅ terminé');
+  return`<tr><td>${r.date}</td><td>${esc(r.agent)}</td><td>${r.kind==='rev'?'↩ '+r.rej:r.tires}</td><td>${st}</td><td>${esc(r.note||'')}</td><td>${x}</td></tr>`}).join('');
  $('#out').innerHTML=(f?`<h3>${esc(f)} : total de la période</h3><div class=kp><div>Tirées<b>${T}</b></div><div>Tirages<b>${tr.length}</b></div><div>Revenues<b class="${J?'bad':'ok2'}">${J}</b></div></div>`
-  :`<div class=kp><div>Imprimées<b>${I}</b></div><div>Tirées<b>${T}</b></div><div>Écart<b class="${E?'bad':'ok2'}">${E}</b></div><div>Revenues<b class="${J?'bad':'ok2'}">${J}</b></div></div>`)+
+  :`<div class=kp><div>Imprimées<b>${I}</b></div><div>Tirées<b>${T}</b></div><div>Écart<b class="${E2?'bad':'ok2'}">${E2}</b></div><div>Revenues<b class="${J?'bad':'ok2'}">${J}</b></div></div>`)+
  `<h3 style="margin-top:12px">Par jour${f?'':' (imprimées − tirées)'}</h3>${dtab}<h3 style="margin-top:14px">Par employé</h3>${table(eh,eb)}
  <h3 style="margin-top:14px">Historique</h3><div class=tw><table><tr><th>Date</th><th>Employé</th><th>Tirées</th><th>Statut</th><th>Note</th><th></th></tr>${hist}</table></div>${XB}`;
- setX('Tirage · '+ZONES[nav.z].n+(f?' · '+f:''),['Date','Employé','Tirées','Revenues','Réglées','Note'],tr.map(r=>[r.date,r.agent,r.tires,r.rej||0,r.fin||0,r.note||'']),'tirage')}
+ setX('Tirage · '+ZONES[nav.z].n+(f?' · '+f:''),['Date','Employé','Tirées','Revenues','Réglées','Note'],[...tr.map(r=>[r.date,r.agent,r.tires,r.rej||0,r.fin||0,r.note||'']),...rv.map(r=>[r.date,r.agent,0,r.rej||0,r.fin||0,r.note||''])],'tirage')}
 
 // ---------- RAPPORT GÉNÉRAL (toutes les zones) ----------
 function vAll(){R={a:today(),b:today()};A.innerHTML=hdr('Rapport général')+rangeUI()+'<div id=out class=c>Chargement…</div>';nav.load=loadAll;loadAll()}
@@ -305,22 +330,22 @@ const kv=(a,b,c='')=>`<div class=kv><span>${a}</span><b class="${c}">${b}</b></d
 function zcard(n,o,mods){const tx=o.cm?Math.round(o.li/o.cm*100)+'%':'—';
  return`<div class="zc${n==='TOTAL'?' tot':''}"><h4>${n==='TOTAL'?'Total toutes zones':n}</h4>
  <div class=sec>Tirage</div><div class=g>${kv('Imprimées',o.im)}${kv('Tirées',o.ti)}${kv('Écart (imp. − tirées)',o.ec,o.ec?'bad':'ok2')}${kv('Revenues',o.rj,o.rj?'bad':'ok2')}</div>`
- +(mods.includes('livraison')?`<div class=sec>Livraison</div><div class=g>${kv('Commandes',o.cm)}${kv('Livrées',o.li)}${kv('Retours',o.re,o.re?'bad':'')}${kv('Taux de livraison',tx)}</div><div class=g style="margin-top:6px">${kv('Encaissé',fmt(o.en)+' DH')}</div>`:'')
+ +(mods.includes('livraison')?`<div class=sec>Livraison</div><div class=g>${kv('Commandes',o.cm)}${kv('Livrées',o.li)}${kv('Retours',o.re,o.re?'bad':'')}${kv('Retours échoués',o.ef,o.ef?'bad':'')}${kv('Taux de livraison',tx)}</div><div class=g style="margin-top:6px">${kv('Encaissé',fmt(o.en)+' DH')}</div>`:'')
  +(mods.includes('emballage')?`<div class=sec>Emballage et Cathedis</div><div class=g>${kv('Emballées',o.em)}${kv('Sorties Cathedis',o.em)}</div>`:'')+'</div>'}
 async function loadAll(){const zs=Object.keys(ZONES),jobs=[];zs.forEach(z=>ZONES[z].mods.forEach(m=>jobs.push(qr(z,m).then(r=>[z,m,r]))));
- const [res,scr]=await Promise.all([Promise.all(jobs),qr('sc','service')]),Z={};zs.forEach(z=>Z[z]={ti:0,rj:0,im:0,ec:0,cm:0,li:0,re:0,en:0,em:0});const liv={},emb={},tir={};
+ const [res,scr]=await Promise.all([Promise.all(jobs),qr('sc','service')]),Z={};zs.forEach(z=>Z[z]={ti:0,rj:0,im:0,ec:0,cm:0,li:0,re:0,en:0,em:0,ef:0});const liv={},emb={},tir={};
  res.forEach(([z,m,rows])=>{const o=Z[z];
   if(m==='tirage'){const day={};rows.forEach(r=>{const d=day[r.date]=day[r.date]||{i:null,t:0};
-    if(r.kind==='print'){d.i=(d.i||0)+r.n;o.im+=r.n}else{const l=(r.rej||0)-(r.fin||0);d.t+=r.tires;o.ti+=r.tires;o.rj+=l;const t=tir[r.agent]=tir[r.agent]||{n:0,t:0,j:0};t.n++;t.t+=r.tires;t.j+=l}});
+    if(r.kind==='print'){d.i=(d.i||0)+r.n;o.im+=r.n}else if(r.kind==='rev'){const l=(r.rej||0)-(r.fin||0);o.rj+=l;const t=tir[r.agent]=tir[r.agent]||{n:0,t:0,j:0};t.j+=l}else{const l=(r.rej||0)-(r.fin||0);d.t+=r.tires;o.ti+=r.tires;o.rj+=l;const t=tir[r.agent]=tir[r.agent]||{n:0,t:0,j:0};t.n++;t.t+=r.tires;t.j+=l}});
    Object.values(day).forEach(d=>{if(d.i!==null)o.ec+=d.i-d.t})}
-  if(m==='livraison')rows.forEach(r=>{const k=r.livreur+' · '+ZONES[z].n,l=liv[k]=liv[k]||{c:0,l:0,r:0,m:0};r.tours.forEach(t=>{o.cm+=t.c;o.li+=t.l;o.re+=t.r;o.en+=t.m;l.c+=t.c;l.l+=t.l;l.r+=t.r;l.m+=t.m})});
+  if(m==='livraison')rows.forEach(r=>{const k=r.livreur+' · '+ZONES[z].n,l=liv[k]=liv[k]||{c:0,l:0,r:0,e:0,m:0};r.tours.forEach(t=>{o.cm+=t.c;o.li+=t.l;o.re+=t.r;o.ef+=t.e||0;o.en+=t.m;l.c+=t.c;l.l+=t.l;l.r+=t.r;l.e+=t.e||0;l.m+=t.m})});
   if(m==='emballage')rows.forEach(r=>{o.em++;emb[r.byName]=(emb[r.byName]||0)+1})});
- const h=['Zone','Imprimées','Tirées','Écart','Revenues','Cmd livraison','Livrées','Retours','Encaissé (DH)','Emballées','Cathedis'],T={ti:0,rj:0,im:0,ec:0,cm:0,li:0,re:0,en:0,em:0};
- const body=zs.map(z=>{const o=Z[z];Object.keys(T).forEach(k=>T[k]+=o[k]);return[ZONES[z].n,o.im,o.ti,o.ec,o.rj,o.cm,o.li,o.re,fmt(o.en),ZONES[z].mods.includes('emballage')?o.em:'—',ZONES[z].mods.includes('cathedis')?o.em:'—']});
- body.push(['TOTAL',T.im,T.ti,T.ec,T.rj,T.cm,T.li,T.re,fmt(T.en),T.em,zs.filter(z=>ZONES[z].mods.includes('cathedis')).reduce((x,z)=>x+Z[z].em,0)]);
+ const h=['Zone','Imprimées','Tirées','Écart','Revenues','Cmd livraison','Livrées','Retours','Retours échoués','Encaissé (DH)','Emballées','Cathedis'],T={ti:0,rj:0,im:0,ec:0,cm:0,li:0,re:0,en:0,em:0,ef:0};
+ const body=zs.map(z=>{const o=Z[z];Object.keys(T).forEach(k=>T[k]+=o[k]);return[ZONES[z].n,o.im,o.ti,o.ec,o.rj,o.cm,o.li,o.re,o.ef,fmt(o.en),ZONES[z].mods.includes('emballage')?o.em:'—',ZONES[z].mods.includes('cathedis')?o.em:'—']});
+ body.push(['TOTAL',T.im,T.ti,T.ec,T.rj,T.cm,T.li,T.re,T.ef,fmt(T.en),T.em,zs.filter(z=>ZONES[z].mods.includes('cathedis')).reduce((x,z)=>x+Z[z].em,0)]);
  const sorted=o=>Object.entries(o).sort((a,b)=>(b[1].t??b[1].m??b[1])-(a[1].t??a[1].m??a[1]));
  $('#out').innerHTML=`${zcard('TOTAL',T,['tirage','livraison','emballage'])}${zs.map(z=>zcard(ZONES[z].n,Z[z],ZONES[z].mods)).join('')}${scCard(scr)}
- <h3 style="margin-top:14px">Livreurs</h3>${table(['Livreur','Cmd','Livrées','Retours','Encaissé (DH)'],sorted(liv).map(([n,o])=>[n,o.c,o.l,o.r,fmt(o.m)]))}
+ <h3 style="margin-top:14px">Livreurs</h3>${table(['Livreur','Cmd','Livrées','Retours','Retour échoué','Encaissé (DH)'],sorted(liv).map(([n,o])=>[n,o.c,o.l,o.r,o.e,fmt(o.m)]))}
  <h3 style="margin-top:14px">Emballage par employé</h3>${table(['Employé','Commandes'],sorted(emb))}
  <h3 style="margin-top:14px">Tirage par employé</h3>${table(['Employé','Tirages','Tirées','Revenues'],sorted(tir).map(([n,o])=>[n,o.n,o.t,o.j]))}${XB}`;
  setX('Rapport général',h,body,'rapport_general')}
@@ -328,34 +353,40 @@ async function loadAll(){const zs=Object.keys(ZONES),jobs=[];zs.forEach(z=>ZONES
 // ---------- SERVICE CLIENT (cas / réclamations, comme ton Excel) ----------
 const SCZ={cathedis:'Cathedis',tng:'Tanger',rbt:'Rabat',fes:'Fès'};
 const SCT=[['Tirage',['Produit manquant','GIFT manquant','Retard','Erreur produit']],['SAV',['Produit remplacé','Retard','Produit supprimé']],['Vente',['Erreur adresse','Erreur numéro','Erreur quantité','Erreur produit']],['Livraison',['Retard','Comportement','Produit endommagé','Produit manquant','Erreur adresse','Erreur numéro']],['Autres',['Retard de résolution','Article périmé','Erreur coordonnées Cathedis','Commande traitée mais introuvable','Erreur de saisie des données','Mauvaise résolution','Erreur dépôt colis (employé)','Commande non conforme']]];
-let SCX=[];const canSC=()=>isSuper()||(me.role==='admin'&&me.task==='service');
+let SCX=[],SCO=[];const canSC=()=>hasP('sc');
 function fillSCT(){const v=$('#sct').value;$('#sct').innerHTML='<option value="">— Type de cas —</option>'+SCT.map(([g,l])=>`<optgroup label="${g}">${l.map(x=>{const t=(g==='Autres'?'':g.toUpperCase()+' - ')+x;return`<option ${t===v?'selected':''} value="${esc(t)}">${esc(x)}</option>`}).join('')}</optgroup>`).join('')+(SCX.length?`<optgroup label="Mes types">${SCX.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</optgroup>`:'')}
+function fillSCO(){const v=$('#scp').value,f=$('#scf').value;$('#scp').innerHTML='<option value="">— Opératrice (qui a résolu) —</option>'+SCO.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('');
+ $('#scf').innerHTML='<option value="">Toutes les opératrices</option>'+SCO.map(n=>`<option ${n===f?'selected':''}>${esc(n)}</option>`).join('')}
 async function addSCT(){const n=await askText('Nom du nouveau type de cas ?');if(!n)return;SCX.push(n);await db.collection('config').doc('sc_types').set({list:SCX});fillSCT();$('#sct').value=n}
+async function addSCO(){const n=await askText('Nom de l’opératrice ?');if(!n)return;SCO.push(n);await db.collection('config').doc('sc_ops').set({list:SCO});fillSCO();$('#scp').value=n}
 async function vSC(){R={a:today(),b:today()};const ta='style="width:100%;font:inherit;padding:10px;border-radius:9px;border:1px solid var(--line);margin:4px 0"';
  A.innerHTML=hdr('Service client')+`<div class=c><h3>Nouveau cas</h3><input type=date id=scd value="${today()}"><div class=row><select id=sct></select><button class=s onclick="addSCT()">+ type</button></div>
  <select id=scz>${Object.entries(SCZ).map(([k,v])=>`<option value=${k}>${v}</option>`).join('')}</select>
+ <div class=row><select id=scp></select><button class=s onclick="addSCO()">+ opératrice</button></div>
  <textarea id=scn rows=2 ${ta} placeholder="N° des commandes (séparés par espace, virgule ou _)"></textarea><input id=sco placeholder="Note (optionnel)"><button onclick="saveSC()">Enregistrer</button></div>
- <div class=c><h3>Chercher une commande</h3><div class=row><input id=scq placeholder="N° de commande" onkeydown="if(event.key==='Enter')searchSC()"><button onclick="searchSC()">Chercher</button></div><div id=scs></div></div>`+rangeUI()+'<div id=out class=c></div>';
- const c=await db.collection('config').doc('sc_types').get();SCX=(c.exists&&c.data().list)||[];fillSCT();nav.load=loadSC;loadSC()}
+ <div class=c><h3>Chercher une commande</h3><div class=row><input id=scq placeholder="N° de commande" onkeydown="if(event.key==='Enter')searchSC()"><button onclick="searchSC()">Chercher</button></div><div id=scs></div></div>`+rangeUI()+'<div class=c><select id=scf onchange="loadSC()"></select></div><div id=out class=c></div>';
+ const [c1,c2]=await Promise.all([db.collection('config').doc('sc_types').get(),db.collection('config').doc('sc_ops').get()]);
+ SCX=(c1.exists&&c1.data().list)||[];SCO=(c2.exists&&c2.data().list)||[];fillSCT();fillSCO();nav.load=loadSC;loadSC()}
 async function saveSC(){const date=$('#scd').value,type=$('#sct').value;if(!date||!type)return alert('Date + type de cas');
  const cmds=$('#scn').value.split(/[\s,;_]+/).filter(Boolean);
- await db.collection('entries').doc(`sc_service_${date}_${Date.now()}`).set({z:'sc',m:'service',date,type,zone:$('#scz').value,cmds,n:cmds.length||1,note:$('#sco').value,by:me.name,ts:Date.now()});
+ await db.collection('entries').doc(`sc_service_${date}_${Date.now()}`).set({z:'sc',m:'service',date,type,zone:$('#scz').value,op:$('#scp').value,cmds,n:cmds.length||1,note:$('#sco').value,by:me.name,ts:Date.now()});
  $('#scn').value=$('#sco').value='';alert('Enregistré ✅');loadSC()}
 async function searchSC(){const q=$('#scq').value.trim();if(!q)return;const g=await db.collection('entries').orderBy().startAt('sc_service_').endAt('sc_service_\uf8ff').get();
  const r=g.docs.map(d=>d.data()).filter(x=>x.cmds.some(c=>c===q||c.includes(q))).sort((a,b)=>b.ts-a.ts);
- $('#scs').innerHTML=r.length?`<div class=bad>${r.length} cas pour cette commande</div>`+table(['Date','Type','Zone','Par'],r.map(x=>[x.date,x.type,SCZ[x.zone],x.by])):'<div class=ok2>✅ Aucun cas pour cette commande</div>'}
+ $('#scs').innerHTML=r.length?`<div class=bad>${r.length} cas pour cette commande</div>`+table(['Date','Type','Zone','Opératrice','Par'],r.map(x=>[x.date,x.type,SCZ[x.zone],x.op||'—',x.by])):'<div class=ok2>✅ Aucun cas pour cette commande</div>'}
 async function delSC(id){if(!(await yes('Supprimer ce cas ?')))return;await db.collection('entries').doc(id).delete();loadSC()}
-async function loadSC(){const rows=await qr('sc','service');rows.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts);
- const K=Object.keys(SCZ),byT={},byD={};let tot=0,cm=0;
- rows.forEach(r=>{tot+=r.n;cm+=r.cmds.length;const t=byT[r.type]=byT[r.type]||{};t[r.zone]=(t[r.zone]||0)+r.n;const d=byD[r.date]=byD[r.date]||{};d[r.zone]=(d[r.zone]||0)+r.n});
+async function loadSC(){let rows=await qr('sc','service');const f=$('#scf')?$('#scf').value:'';if(f)rows=rows.filter(r=>r.op===f);rows.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts);
+ const K=Object.keys(SCZ),byT={},byD={},byO={};let tot=0,cm=0;
+ rows.forEach(r=>{tot+=r.n;cm+=r.cmds.length;const t=byT[r.type]=byT[r.type]||{};t[r.zone]=(t[r.zone]||0)+r.n;const d=byD[r.date]=byD[r.date]||{};d[r.zone]=(d[r.zone]||0)+r.n;const o=byO[r.op||'—']=byO[r.op||'—']||{n:0,c:0};o.n+=r.n;o.c+=r.cmds.length});
  const sum=o=>K.reduce((a,k)=>a+(o[k]||0),0),mx=o=>[...K.map(k=>o[k]||0),sum(o)];
  const th=['Cathedis','Tanger','Rabat','Fès','Total'];
  const tb=Object.entries(byT).sort((a,b)=>sum(b[1])-sum(a[1])).map(([n,o])=>[n,...mx(o)]),db_=Object.entries(byD).sort().reverse().map(([d,o])=>[d,...mx(o)]);
- const det=rows.map(r=>`<tr><td>${r.date}</td><td>${esc(r.type)}</td><td>${SCZ[r.zone]}</td><td>${r.cmds.length?esc(r.cmds.join(' · ')):'×'+r.n}</td><td>${esc(r.note||'')}</td><td><a href="#" class=bad onclick="delSC('${r.id}');return false">✕</a></td></tr>`).join('');
+ const det=rows.map(r=>`<tr><td>${r.date}</td><td>${esc(r.type)}</td><td>${SCZ[r.zone]}</td><td>${esc(r.op||'—')}</td><td>${r.cmds.length?esc(r.cmds.join(' · ')):'×'+r.n}</td><td>${esc(r.note||'')}</td><td><a href="#" class=bad onclick="delSC('${r.id}');return false">✕</a></td></tr>`).join('');
  $('#out').innerHTML=`<div class=kp><div>Cas<b class="${tot?'bad':'ok2'}">${tot}</b></div><div>Commandes<b>${cm}</b></div></div>
- <h3 style="margin-top:12px">Par type de cas</h3>${table(['Type',...th],tb)}<h3 style="margin-top:14px">Par jour</h3>${table(['Date',...th],db_)}
- <h3 style="margin-top:14px">Détail</h3><div class=tw><table><tr><th>Date</th><th>Type</th><th>Zone</th><th>Commandes</th><th>Note</th><th></th></tr>${det}</table></div>${XB}`;
- setX('Service client',['Date','Type','Zone','Nombre','Commandes','Note'],rows.map(r=>[r.date,r.type,SCZ[r.zone],r.n,r.cmds.join(' '),r.note||'']),'service_client')}
+ <h3 style="margin-top:12px">Par opératrice</h3>${table(['Opératrice','Cas','Commandes'],Object.entries(byO).sort((a,b)=>b[1].n-a[1].n).map(([n,o])=>[n,o.n,o.c]))}
+ <h3 style="margin-top:14px">Par type de cas</h3>${table(['Type',...th],tb)}<h3 style="margin-top:14px">Par jour</h3>${table(['Date',...th],db_)}
+ <h3 style="margin-top:14px">Détail</h3><div class=tw><table><tr><th>Date</th><th>Type</th><th>Zone</th><th>Résolu par</th><th>Commandes</th><th>Note</th><th></th></tr>${det}</table></div>${XB}`;
+ setX('Service client'+(f?' · '+f:''),['Date','Type','Zone','Opératrice','Nombre','Commandes','Note'],rows.map(r=>[r.date,r.type,SCZ[r.zone],r.op||'',r.n,r.cmds.join(' '),r.note||'']),'service_client')}
 function scCard(rows){const z={},t={};let n=0;rows.forEach(r=>{n+=r.n;z[r.zone]=(z[r.zone]||0)+r.n;t[r.type]=(t[r.type]||0)+r.n});const top=Object.entries(t).sort((a,b)=>b[1]-a[1]).slice(0,5);
  return`<div class=zc><h4>Service client</h4><div class=g>${kv('Cas au total',n,n?'bad':'ok2')}${Object.entries(SCZ).map(([k,v])=>kv(v,z[k]||0)).join('')}</div>${top.length?`<div class=sec>Les plus fréquents</div>`+table(['Type','Cas'],top):''}</div>`}
 // ---------- Sauvegarde / restauration ----------
@@ -364,15 +395,27 @@ function bkImport(){const i=document.createElement('input');i.type='file';i.acce
  if(!(await yes(`Restaurer ${o.rows.length} lignes ? Les lignes existantes avec le même identifiant seront remplacées.`)))return;
  try{for(let k=0;k<o.rows.length;k+=1500)await api({op:'restore',rows:o.rows.slice(k,k+1500)});alert('Restauré ✅ ('+o.rows.length+' lignes)')}catch(e){alert(e.message)}};i.click()}
 // ---------- UTILISATEURS (admin général) ----------
+const MNs={tirage:'Tirage',livraison:'Livraison',emballage:'Emballage',cathedis:'Cathedis'};
+function permsUI(sel,id){return`<div id=${id}>`+Object.keys(ZONES).map(z=>`<div class=sec>${ZONES[z].n}</div><div style="display:flex;flex-wrap:wrap;gap:6px">${ZONES[z].mods.map(m=>`<label class=chip><input type=checkbox value="${z}:${m}" data-m=${m} ${sel.includes(z+':'+m)?'checked':''}> ${MNs[m]}</label>`).join('')}</div>`).join('')+`<div class=sec>Général</div><label class=chip><input type=checkbox value=sc data-m=sc ${sel.includes('sc')?'checked':''}> Service client</label></div>`}
+function togglePm(rid,pid){const r=$('#'+rid).value,b=$('#'+pid);b.style.display=r==='super'?'none':'block';b.querySelectorAll('label.chip').forEach(l=>{l.style.display=r==='employee'&&l.querySelector('input').dataset.m!=='emballage'?'none':'inline-flex'})}
+const readPerms=(id,role)=>[...document.querySelectorAll('#'+id+' input:checked')].map(i=>i.value).filter(v=>role!=='employee'||v.endsWith(':emballage'));
+function permText(u){if(u.role==='super')return 'Admin général : accès à tout';const g={};(permsOf(u)||[]).forEach(k=>{if(k==='sc'){g['Service client']=[];return}const[z,m]=k.split(':'),n=ZONES[z]?ZONES[z].n:z;(g[n]=g[n]||[]).push(MNs[m]||m)});
+ return(u.role==='admin'?'Admin · ':'Employé · ')+(Object.entries(g).map(([z,m])=>m.length?`${z} : ${m.join(', ')}`:z).join(' | ')||'aucun accès')}
 async function vUsers(){A.innerHTML=hdr('Utilisateurs & accès')+`<div class=c><h3>Nouveau compte</h3><input id=un placeholder="Nom"><input id=up type=password inputmode=numeric placeholder="PIN (4 chiffres min.)">
- <select id=ur onchange="$('#ut').style.display=this.value==='admin'?'block':'none'"><option value=employee>Employé (scan emballage seulement)</option><option value=admin>Admin d’une tâche</option><option value=super>Admin général</option></select>
- <select id=ut style="display:none"><option value=livraison>Livraison</option><option value=tirage>Tirage</option><option value=emballage>Emballage</option><option value=service>Service client</option></select>
- <select id=uz><option value=ht>Hors Tanger</option><option value=tng>Tanger</option><option value=rbt>Rabat</option><option value=fes>Fès</option><option value=all>Toutes les zones</option></select>
- <button onclick="addUser()">Créer le compte</button></div><div class=c id=ul>Chargement…</div><div class=c><h3>Sauvegarde des données</h3><p class=muted>Une copie de tout (scans, tirage, livraison, service client). Garde-la sur ton téléphone ou Drive. Les comptes ne sont pas inclus : recrée-les si besoin.</p><button class=s onclick="bkExport()">Télécharger la sauvegarde</button><button class=s onclick="bkImport()">Restaurer une sauvegarde</button></div>`;listUsers()}
+ <select id=ur onchange="togglePm('ur','pmn')"><option value=employee>Employé (scan emballage seulement)</option><option value=admin>Admin (accès au choix)</option><option value=super>Admin général (tout)</option></select>
+ <p class=muted style="margin:6px 0 0">Coche les tâches et les emplacements de cette personne (tu peux en cocher plusieurs) :</p>${permsUI([],'pmn')}
+ <button onclick="addUser()" style="margin-top:10px">Créer le compte</button></div><div class=c id=ul>Chargement…</div><div class=c><h3>Sauvegarde des données</h3><p class=muted>Une copie de tout (scans, tirage, livraison, service client). Garde-la sur ton téléphone ou Drive. Les comptes ne sont pas inclus : recrée-les si besoin.</p><button class=s onclick="bkExport()">Télécharger la sauvegarde</button><button class=s onclick="bkImport()">Restaurer une sauvegarde</button></div>`;togglePm('ur','pmn');listUsers()}
 async function listUsers(){const s=await db.collection('users').get();
- $('#ul').innerHTML='<h3>Comptes</h3>'+s.docs.map(d=>{const u=d.data();return`<div class=row style="align-items:center;border-bottom:1px solid var(--line);padding:6px 0"><div><b>${esc(u.name)}</b><div class=muted>${u.role==='super'?'Admin général':u.role==='admin'?'Admin '+u.task:'Employé'} · ${u.zone==='all'?'toutes zones':ZONES[u.zone]?.n}</div></div>${d.id===me.id?'':`<button class=d onclick="delUser('${d.id}')">Retirer</button>`}</div>`}).join('')}
+ $('#ul').innerHTML='<h3>Comptes</h3>'+s.docs.map(d=>{const u=d.data();return`<div style="border-bottom:1px solid var(--line);padding:8px 0"><div><b>${esc(u.name)}</b><div class=muted>${esc(permText(u))}</div></div>${d.id===me.id||u.role==='super'?'':`<div class="row f" style="margin-top:6px"><button class=s onclick="editUser('${d.id}')">Modifier l’accès</button><button class=d onclick="delUser('${d.id}')">Retirer</button></div>`}</div>`}).join('')}
 async function addUser(){const n=$('#un').value.trim(),p=$('#up').value.trim(),role=$('#ur').value;if(!n||p.length<4)return alert('Nom + PIN (4 chiffres min.)');
- try{await api({op:'adduser',name:n,pin:p,user:{name:n,role,task:role==='admin'?$('#ut').value:null,zone:role==='super'?'all':$('#uz').value}});$('#un').value=$('#up').value='';listUsers()}catch(e){alert(e.message)}}
+ const perms=role==='super'?[]:readPerms('pmn',role);if(role!=='super'&&!perms.length)return alert('Coche au moins un accès');
+ try{await api({op:'adduser',name:n,pin:p,user:{name:n,role,perms,zone:role==='super'?'all':'custom',task:null}});$('#un').value=$('#up').value='';document.querySelectorAll('#pmn input').forEach(i=>i.checked=false);listUsers()}catch(e){alert(e.message)}}
+async function editUser(id){const d=await db.collection('users').doc(id).get();if(!d.exists)return;const u=d.data(),sel=permsOf(u)||[];
+ const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;background:#0007;z-index:99;overflow:auto;padding:16px';
+ o.innerHTML=`<div class=c style="margin:0 auto;max-width:420px"><h3>${esc(u.name)} : accès</h3><select id=er onchange="togglePm('er','pme')"><option value=employee ${u.role==='employee'?'selected':''}>Employé (scan emballage seulement)</option><option value=admin ${u.role==='admin'?'selected':''}>Admin (accès au choix)</option></select>${permsUI(sel,'pme')}<div class="row f" style="margin-top:10px"><button class=s id=ec>Annuler</button><button id=eo>Enregistrer</button></div></div>`;
+ document.body.appendChild(o);togglePm('er','pme');o.querySelector('#ec').onclick=()=>o.remove();
+ o.querySelector('#eo').onclick=async()=>{const role=o.querySelector('#er').value,perms=readPerms('pme',role);if(!perms.length)return alert('Coche au moins un accès');
+  try{await api({uid:id,user:{...u,role,perms,zone:'custom',task:null}},'bm_upduser');o.remove();listUsers()}catch(e){alert(/bm_upduser|function/i.test(e.message)?'Il manque le petit SQL « bm_upduser » dans Supabase (voir les étapes), puis réessaie.':e.message)}}}
 async function delUser(id){if(!(await yes('Retirer l’accès de ce compte ?')))return;try{await api({op:'deluser',uid:id});listUsers()}catch(e){alert(e.message)}}
 document.addEventListener('click',e=>{const x=$('#sc');if(x&&!e.target.closest('input,select,button,a,textarea,label'))x.focus()});
 </script></body></html>
