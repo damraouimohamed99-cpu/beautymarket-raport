@@ -22,7 +22,7 @@ button{background:var(--rose);color:#fff;border:0;font-weight:600}button.s{backg
 .card small{display:block;font-weight:400;color:var(--mut);font-size:13px}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
 .row.f button{flex:1}.bad{color:var(--ko);font-weight:700}.ok2{color:var(--ok);font-weight:700}.zc{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.zc h4{margin:0 0 4px;color:var(--rose);font-size:17px}.zc.tot{background:#fbf3f6;border-color:var(--rose)}.sec{font-size:12px;color:var(--mut);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.kv{background:#f8eef2;border-radius:8px;padding:8px}.kv span{display:block;font-size:12px;color:var(--mut)}.kv b{font-size:18px}.kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{flex:1;min-width:100px;background:#f8eef2;border-radius:10px;padding:10px}.kp b{display:block;font-size:20px}
-.tour{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}label.chip{display:inline-flex;align-items:center;gap:6px;background:#f8eef2;border-radius:20px;padding:6px 12px;font-size:14px;margin:0}label.chip input{width:auto;margin:0;padding:0}.tour input{padding:8px}
+.tour{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}label.chip{display:inline-flex;align-items:center;gap:6px;background:#f8eef2;border-radius:20px;padding:6px 12px;font-size:14px;margin:0}label.chip input{width:auto;margin:0;padding:0}.tour input{padding:8px}
 </style></head><body><div id="app"></div>
 <script>
 window.onerror=function(m){var a=document.getElementById('app');a.insertAdjacentHTML('afterbegin','<div style="margin:12px;padding:12px;border-radius:10px;background:#fbe5e2;color:#c0392b;font:14px system-ui">Erreur : '+m+'</div>')};
@@ -191,6 +191,7 @@ function usChar(e){const c=e.code||'',sh=e.shiftKey;let m;
  return KS[c]?KS[c][sh?1:0]:null}
 function kd(e){const sc=e.target;if(e.key==='Enter'||e.code==='Enter'||e.code==='NumpadEnter'||e.key==='Tab'){e.preventDefault();const v=sc.value.trim();sc.value='';scan(v);return}
  if(e.ctrlKey||e.altKey||e.metaKey)return;const ch=usChar(e);if(ch!==null){e.preventDefault();sc.value+=ch}}
+const ORDER_RE=/^\d{7}$/;
 const normCode=c=>{c=String(c||'').trim();const m=c.match(/^LD0*(\d+)$/i);return m?m[1]:c};
 let CAM=null,camLast={c:'',t:0};
 function stopCam(){if(CAM){CAM.run=false;CAM.stream.getTracks().forEach(t=>t.stop());CAM=null}}
@@ -229,7 +230,8 @@ function vEmb(){const z=nav.z,adm=isAdm('emballage');mine=0;
  const sc=$('#sc');sc.onkeydown=kd;setMode(LS.get('bm_mode')||'dev');
  R={a:today(),b:today()};nav.load=loadEmb;qr(z,'emballage').then(r=>{mine=r.filter(x=>x.by===me.id).length;$('#mine').textContent=mine}).catch(()=>{});if(adm)loadEmb()}
 function say(t,ok){const m=$('#msg');m.className='msg '+(ok?'ok':'ko');m.textContent=t;$('#sc').focus()}
-async function scan(code){code=normCode(code);if(!code)return;code=code.replace(/\//g,'_');const z=nav.z,d=today();
+async function scan(code){code=normCode(code);if(!code)return;code=code.replace(/\//g,'_');
+ if(!ORDER_RE.test(code)){beep();return say('❌ Code invalide : '+code+' (le n° de commande = 7 chiffres, sans lettres)',0)}const z=nav.z,d=today();
  say('⏳ '+code,1);
  try{const j=await api({op:'scan',cid:z+'_'+code,cdata:{by:me.name,ts:Date.now()},eid:`${z}_emballage_${d}_${code}`,edata:{z,m:'emballage',date:d,code,by:me.id,byName:me.name,ts:Date.now()}});const dup=j.dup;
   if(dup){beep();say(`❌ Déjà scanné (${dup.by}, ${hhmm(dup.ts)}) : ${code}`,0)}else{mine++;$('#mine').textContent=mine;beep(880,120);say('✅ '+code,1);if($('#out')&&nav.load===loadEmb)loadEmb()}}
@@ -239,18 +241,21 @@ async function searchEmb(){const q=normCode($('#q').value).toLowerCase();if(!q)r
  const all=await db.collection('entries').orderBy().startAt(`${z}_emballage_`).endAt(`${z}_emballage_\uf8ff`).get();
  const r=all.docs.map(d=>d.data()).filter(x=>x.code.toLowerCase().includes(q)).sort((a,b)=>b.ts-a.ts);
  $('#sr').innerHTML=r.length?`<div class=ok2>✅ ${r.length} résultat(s) : scannée</div>`+table(['Commande','Scanné par','Date','Heure'],r.slice(0,50).map(x=>[x.code,x.byName,x.date,hhmm(x.ts)])):'<div class=bad>❌ Jamais scannée (aucun résultat)</div>'}
+async function delScan(id,code){if(!(await yes('Supprimer le scan '+code+' ?')))return;try{await db.collection('entries').doc(id).delete();await db.collection('codes').doc(nav.z+'_'+code).delete()}catch(e){alert(e.message)}loadEmb()}
+async function cleanBad(){const bad=(window._cd||[]).filter(r=>!ORDER_RE.test(r.code));if(!bad.length)return;if(!(await yes('Supprimer '+bad.length+' scan(s) invalide(s) ?')))return;
+ try{for(let i=0;i<bad.length;i+=10)await Promise.all(bad.slice(i,i+10).map(async r=>{await db.collection('entries').doc(r.id).delete();await db.collection('codes').doc(nav.z+'_'+r.code).delete()}));alert('Supprimé ✅')}catch(e){alert(e.message)}loadEmb()}
 async function loadEmb(){const rows=await qr(nav.z,'emballage'),by={},day={};rows.forEach(r=>{by[r.byName]=(by[r.byName]||0)+1;day[r.date]=(day[r.date]||0)+1});
- rows.sort((a,b)=>b.ts-a.ts);window._cd=rows;
+ rows.sort((a,b)=>b.ts-a.ts);window._cd=rows;const bad=rows.filter(r=>!ORDER_RE.test(r.code)).length;
  $('#out').innerHTML=`<div class=kp><div>Total emballé<b>${rows.length}</b></div></div><h3 style="margin-top:12px">Par employé</h3>`+table(['Employé','Commandes'],Object.entries(by).sort((a,b)=>b[1]-a[1]))+
  (Object.keys(day).length>1?`<h3 style="margin-top:14px">Par jour</h3>`+table(['Date','Commandes'],Object.entries(day).sort()):'')+
- `<h3 style="margin-top:14px">Historique des scans</h3>`+table(['Commande','Employé','Date','Heure'],rows.slice(0,200).map(r=>[r.code,r.byName,r.date,hhmm(r.ts)]))+
+ `<h3 style="margin-top:14px">Historique des scans</h3>`+(bad?`<button class=d onclick="cleanBad()">Supprimer les ${bad} scan(s) invalides (lettres / mauvais nombre de chiffres)</button>`:'')+`<div class=tw><table><tr><th>Commande</th><th>Employé</th><th>Date</th><th>Heure</th><th></th></tr>${rows.slice(0,200).map(r=>`<tr class="${ORDER_RE.test(r.code)?'':'bad'}"><td>${esc(r.code)}</td><td>${esc(r.byName)}</td><td>${r.date}</td><td>${hhmm(r.ts)}</td><td><a href="#" class=bad onclick="delScan('${r.id}','${esc(r.code)}');return false">✕</a></td></tr>`).join('')}</table></div>`+
  CPB+XB;setX('Emballage · '+ZONES[nav.z].n,['Commande','Employé','Date','Heure'],rows.map(r=>[r.code,r.byName,r.date,hhmm(r.ts)]),'emballage')}
 
 // ---------- LIVRAISON ----------
 let L;
-async function vLiv(){const z=nav.z;L={livreur:'',date:today(),tours:[{c:'',l:'',r:'',e:'',m:''}],list:[]};R={a:today(),b:today()};
+async function vLiv(){const z=nav.z;L={livreur:'',date:today(),tours:[{c:'',l:'',r:'',m:''}],list:[]};R={a:today(),b:today()};
  A.innerHTML=hdr('Livraison · '+ZONES[z].n)+`<div class=c><h3>Saisie du jour</h3><div class=row><select id=lv onchange="livLoad()"></select><button class=s onclick="addLiv()">+ livreur</button></div>
- <input type=date id=ld value="${L.date}" onchange="livLoad()"><div id=tr></div><button class=s onclick="L.tours.push({c:'',l:'',r:'',e:'',m:''});drawTours()">+ Tournée</button>
+ <input type=date id=ld value="${L.date}" onchange="livLoad()"><div id=tr></div><button class=s onclick="L.tours.push({c:'',l:'',r:'',m:''});drawTours()">+ Tournée</button>
  <div id=lt class=muted></div><button onclick="saveLiv()">Enregistrer</button></div>`+rangeUI()+`<div class=c><select id=fl onchange="loadLiv()"></select></div><div id=out class=c></div>`;
  const c=await db.collection('config').doc('liv_'+z).get();L.list=(c.exists&&c.data().list)||[];fillLv();fillFl();drawTours();nav.load=loadLiv;loadLiv()}
 function fillFl(){const v=$('#fl').value;$('#fl').innerHTML='<option value="">Tous les livreurs</option>'+L.list.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}
@@ -258,25 +263,25 @@ function fillLv(){$('#lv').innerHTML='<option value="">— Choisir le livreur �
 async function addLiv(){const n=await askText('Nom du livreur ?');if(!n)return;L.list.push(n);L.livreur=n;
  await db.collection('config').doc('liv_'+nav.z).set({list:L.list});fillLv();fillFl();livLoad()}
 const livId=()=>`${nav.z}_livraison_${L.date}_${slug(L.livreur)}`;
-async function livLoad(){L.livreur=$('#lv').value;L.date=$('#ld').value||today();L.tours=[{c:'',l:'',r:'',e:'',m:''}];
- if(L.livreur){const d=await db.collection('entries').doc(livId()).get();if(d.exists)L.tours=d.data().tours.map(t=>({c:t.c,l:t.l,r:t.r,e:t.e||'',m:t.m}))}drawTours()}
+async function livLoad(){L.livreur=$('#lv').value;L.date=$('#ld').value||today();L.tours=[{c:'',l:'',r:'',m:''}];
+ if(L.livreur){const d=await db.collection('entries').doc(livId()).get();if(d.exists)L.tours=d.data().tours.map(t=>({c:t.c,l:t.l,r:t.r,m:t.m}))}drawTours()}
 function drawTours(){$('#tr').innerHTML=L.tours.map((t,i)=>`<div class=muted>Tournée ${i+1}${L.tours.length>1?` <a href="#" onclick="L.tours.splice(${i},1);drawTours();return false" style="color:var(--ko)">supprimer</a>`:''}</div>
- <div class=tour>${[['c','Cmd'],['l','Livrées'],['r','Retours'],['e','Retour échoué'],['m','DH']].map(([k,p])=>`<input type=number inputmode=decimal min=0 placeholder="${p}" value="${t[k]}" oninput="L.tours[${i}].${k}=this.value;totL()">`).join('')}</div>`).join('');totL()}
-function totL(){const s=k=>L.tours.reduce((a,t)=>a+N(t[k]),0);$('#lt').textContent=`Total : ${s('c')} cmd · ${s('l')} livrées · ${s('r')} retours · ${s('e')} échoués · ${fmt(s('m'))} DH`}
+ <div class=tour>${[['c','Cmd'],['l','Livrées'],['r','Retours'],['m','DH']].map(([k,p])=>`<input type=number inputmode=decimal min=0 placeholder="${p}" value="${t[k]}" oninput="L.tours[${i}].${k}=this.value;totL()">`).join('')}</div>`).join('');totL()}
+function totL(){const s=k=>L.tours.reduce((a,t)=>a+N(t[k]),0);$('#lt').textContent=`Total : ${s('c')} cmd · ${s('l')} livrées · ${s('r')} retours · ${fmt(s('m'))} DH`}
 async function saveLiv(){if(!L.livreur)return alert('Choisis un livreur');
- const tours=L.tours.map(t=>({c:N(t.c),l:N(t.l),r:N(t.r),e:N(t.e),m:N(t.m)}));
- if(tours.some(t=>t.l+t.r+t.e>t.c)&&!(await yes('Livrées + retours dépasse le nombre de commandes sur une tournée. Enregistrer quand même ?')))return;
+ const tours=L.tours.map(t=>({c:N(t.c),l:N(t.l),r:N(t.r),m:N(t.m)}));
+ if(tours.some(t=>t.l+t.r>t.c)&&!(await yes('Livrées + retours dépasse le nombre de commandes sur une tournée. Enregistrer quand même ?')))return;
  await db.collection('entries').doc(livId()).set({z:nav.z,m:'livraison',date:L.date,livreur:L.livreur,tours,by:me.name,ts:Date.now()});
  alert('Enregistré ✅');loadLiv()}
 async function loadLiv(){let rows=await qr(nav.z,'livraison');const f=$('#fl')?$('#fl').value:'';if(f)rows=rows.filter(r=>r.livreur===f);const g={};
- rows.forEach(r=>{const o=g[r.livreur]=g[r.livreur]||{enc:0,t:0,c:0,l:0,r:0,e:0,d:new Set()};o.d.add(r.date);
-  r.tours.forEach(t=>{o.enc+=t.m;o.t++;o.c+=t.c;o.l+=t.l;o.r+=t.r;o.e+=t.e||0})});
- const T={enc:0,c:0,l:0,r:0,e:0};Object.values(g).forEach(o=>{T.enc+=o.enc;T.c+=o.c;T.l+=o.l;T.r+=o.r;T.e+=o.e});
- const body=Object.entries(g).sort((a,b)=>b[1].enc-a[1].enc).map(([n,o])=>[n,fmt(o.enc),o.t,o.c,o.l,o.r,o.e,(o.c?Math.round(o.l/o.c*100):0)+'%',o.d.size,o.d.size?fmt(o.enc/o.d.size):0]);
- const h=['Livreur','Encaissé (DH)','Tournées','Cmd','Livrées','Retours','Retour échoué','Taux','Jours','DH/jour'];
- let det='';if(f){const dr=rows.sort((a,b)=>a.date<b.date?1:-1).map(r=>[r.date,r.tours.length,r.tours.reduce((a,t)=>a+t.c,0),r.tours.reduce((a,t)=>a+t.l,0),r.tours.reduce((a,t)=>a+t.r,0),r.tours.reduce((a,t)=>a+(t.e||0),0),fmt(r.tours.reduce((a,t)=>a+t.m,0))]);
-  det=`<h3 style="margin-top:14px">Détail par jour : ${esc(f)}</h3>`+table(['Date','Tournées','Cmd','Livrées','Retours','Retour échoué','DH'],dr)}
- $('#out').innerHTML=`<div class=kp><div>Encaissé<b>${fmt(T.enc)} DH</b></div><div>Livrées<b>${T.l}</b></div><div>Retours<b>${T.r}</b></div><div>Retour échoué<b class="${T.e?'bad':''}">${T.e}</b></div><div>Taux<b>${T.c?Math.round(T.l/T.c*100):0}%</b></div></div><br>`+table(h,body)+det+XB;setX('Livraison · '+ZONES[nav.z].n+(f?' · '+f:''),h,body,'livraison')}
+ rows.forEach(r=>{const o=g[r.livreur]=g[r.livreur]||{enc:0,t:0,c:0,l:0,r:0,d:new Set()};o.d.add(r.date);
+  r.tours.forEach(t=>{o.enc+=t.m;o.t++;o.c+=t.c;o.l+=t.l;o.r+=t.r})});
+ const T={enc:0,c:0,l:0,r:0};Object.values(g).forEach(o=>{T.enc+=o.enc;T.c+=o.c;T.l+=o.l;T.r+=o.r});
+ const body=Object.entries(g).sort((a,b)=>b[1].enc-a[1].enc).map(([n,o])=>[n,fmt(o.enc),o.t,o.c,o.l,o.r,(o.c?Math.round(o.l/o.c*100):0)+'%',o.d.size,o.d.size?fmt(o.enc/o.d.size):0]);
+ const h=['Livreur','Encaissé (DH)','Tournées','Cmd','Livrées','Retours','Taux','Jours','DH/jour'];
+ let det='';if(f){const dr=rows.sort((a,b)=>a.date<b.date?1:-1).map(r=>[r.date,r.tours.length,r.tours.reduce((a,t)=>a+t.c,0),r.tours.reduce((a,t)=>a+t.l,0),r.tours.reduce((a,t)=>a+t.r,0),fmt(r.tours.reduce((a,t)=>a+t.m,0))]);
+  det=`<h3 style="margin-top:14px">Détail par jour : ${esc(f)}</h3>`+table(['Date','Tournées','Cmd','Livrées','Retours','DH'],dr)}
+ $('#out').innerHTML=`<div class=kp><div>Encaissé<b>${fmt(T.enc)} DH</b></div><div>Livrées<b>${T.l}</b></div><div>Retours<b>${T.r}</b></div><div>Taux<b>${T.c?Math.round(T.l/T.c*100):0}%</b></div></div><br>`+table(h,body)+det+XB;setX('Livraison · '+ZONES[nav.z].n+(f?' · '+f:''),h,body,'livraison')}
 
 // ---------- TIRAGE ----------
 let TL=[];
@@ -330,22 +335,22 @@ const kv=(a,b,c='')=>`<div class=kv><span>${a}</span><b class="${c}">${b}</b></d
 function zcard(n,o,mods){const tx=o.cm?Math.round(o.li/o.cm*100)+'%':'—';
  return`<div class="zc${n==='TOTAL'?' tot':''}"><h4>${n==='TOTAL'?'Total toutes zones':n}</h4>
  <div class=sec>Tirage</div><div class=g>${kv('Imprimées',o.im)}${kv('Tirées',o.ti)}${kv('Écart (imp. − tirées)',o.ec,o.ec?'bad':'ok2')}${kv('Revenues',o.rj,o.rj?'bad':'ok2')}</div>`
- +(mods.includes('livraison')?`<div class=sec>Livraison</div><div class=g>${kv('Commandes',o.cm)}${kv('Livrées',o.li)}${kv('Retours',o.re,o.re?'bad':'')}${kv('Retours échoués',o.ef,o.ef?'bad':'')}${kv('Taux de livraison',tx)}</div><div class=g style="margin-top:6px">${kv('Encaissé',fmt(o.en)+' DH')}</div>`:'')
+ +(mods.includes('livraison')?`<div class=sec>Livraison</div><div class=g>${kv('Commandes',o.cm)}${kv('Livrées',o.li)}${kv('Retours',o.re,o.re?'bad':'')}${kv('Taux de livraison',tx)}</div><div class=g style="margin-top:6px">${kv('Encaissé',fmt(o.en)+' DH')}</div>`:'')
  +(mods.includes('emballage')?`<div class=sec>Emballage et Cathedis</div><div class=g>${kv('Emballées',o.em)}${kv('Sorties Cathedis',o.em)}</div>`:'')+'</div>'}
 async function loadAll(){const zs=Object.keys(ZONES),jobs=[];zs.forEach(z=>ZONES[z].mods.forEach(m=>jobs.push(qr(z,m).then(r=>[z,m,r]))));
- const [res,scr]=await Promise.all([Promise.all(jobs),qr('sc','service')]),Z={};zs.forEach(z=>Z[z]={ti:0,rj:0,im:0,ec:0,cm:0,li:0,re:0,en:0,em:0,ef:0});const liv={},emb={},tir={};
+ const [res,scr]=await Promise.all([Promise.all(jobs),qr('sc','service')]),Z={};zs.forEach(z=>Z[z]={ti:0,rj:0,im:0,ec:0,cm:0,li:0,re:0,en:0,em:0});const liv={},emb={},tir={};
  res.forEach(([z,m,rows])=>{const o=Z[z];
   if(m==='tirage'){const day={};rows.forEach(r=>{const d=day[r.date]=day[r.date]||{i:null,t:0};
     if(r.kind==='print'){d.i=(d.i||0)+r.n;o.im+=r.n}else if(r.kind==='rev'){const l=(r.rej||0)-(r.fin||0);o.rj+=l;const t=tir[r.agent]=tir[r.agent]||{n:0,t:0,j:0};t.j+=l}else{const l=(r.rej||0)-(r.fin||0);d.t+=r.tires;o.ti+=r.tires;o.rj+=l;const t=tir[r.agent]=tir[r.agent]||{n:0,t:0,j:0};t.n++;t.t+=r.tires;t.j+=l}});
    Object.values(day).forEach(d=>{if(d.i!==null)o.ec+=d.i-d.t})}
-  if(m==='livraison')rows.forEach(r=>{const k=r.livreur+' · '+ZONES[z].n,l=liv[k]=liv[k]||{c:0,l:0,r:0,e:0,m:0};r.tours.forEach(t=>{o.cm+=t.c;o.li+=t.l;o.re+=t.r;o.ef+=t.e||0;o.en+=t.m;l.c+=t.c;l.l+=t.l;l.r+=t.r;l.e+=t.e||0;l.m+=t.m})});
+  if(m==='livraison')rows.forEach(r=>{const k=r.livreur+' · '+ZONES[z].n,l=liv[k]=liv[k]||{c:0,l:0,r:0,m:0};r.tours.forEach(t=>{o.cm+=t.c;o.li+=t.l;o.re+=t.r;o.en+=t.m;l.c+=t.c;l.l+=t.l;l.r+=t.r;l.m+=t.m})});
   if(m==='emballage')rows.forEach(r=>{o.em++;emb[r.byName]=(emb[r.byName]||0)+1})});
- const h=['Zone','Imprimées','Tirées','Écart','Revenues','Cmd livraison','Livrées','Retours','Retours échoués','Encaissé (DH)','Emballées','Cathedis'],T={ti:0,rj:0,im:0,ec:0,cm:0,li:0,re:0,en:0,em:0,ef:0};
- const body=zs.map(z=>{const o=Z[z];Object.keys(T).forEach(k=>T[k]+=o[k]);return[ZONES[z].n,o.im,o.ti,o.ec,o.rj,o.cm,o.li,o.re,o.ef,fmt(o.en),ZONES[z].mods.includes('emballage')?o.em:'—',ZONES[z].mods.includes('cathedis')?o.em:'—']});
- body.push(['TOTAL',T.im,T.ti,T.ec,T.rj,T.cm,T.li,T.re,T.ef,fmt(T.en),T.em,zs.filter(z=>ZONES[z].mods.includes('cathedis')).reduce((x,z)=>x+Z[z].em,0)]);
+ const h=['Zone','Imprimées','Tirées','Écart','Revenues','Cmd livraison','Livrées','Retours','Encaissé (DH)','Emballées','Cathedis'],T={ti:0,rj:0,im:0,ec:0,cm:0,li:0,re:0,en:0,em:0};
+ const body=zs.map(z=>{const o=Z[z];Object.keys(T).forEach(k=>T[k]+=o[k]);return[ZONES[z].n,o.im,o.ti,o.ec,o.rj,o.cm,o.li,o.re,fmt(o.en),ZONES[z].mods.includes('emballage')?o.em:'—',ZONES[z].mods.includes('cathedis')?o.em:'—']});
+ body.push(['TOTAL',T.im,T.ti,T.ec,T.rj,T.cm,T.li,T.re,fmt(T.en),T.em,zs.filter(z=>ZONES[z].mods.includes('cathedis')).reduce((x,z)=>x+Z[z].em,0)]);
  const sorted=o=>Object.entries(o).sort((a,b)=>(b[1].t??b[1].m??b[1])-(a[1].t??a[1].m??a[1]));
  $('#out').innerHTML=`${zcard('TOTAL',T,['tirage','livraison','emballage'])}${zs.map(z=>zcard(ZONES[z].n,Z[z],ZONES[z].mods)).join('')}${scCard(scr)}
- <h3 style="margin-top:14px">Livreurs</h3>${table(['Livreur','Cmd','Livrées','Retours','Retour échoué','Encaissé (DH)'],sorted(liv).map(([n,o])=>[n,o.c,o.l,o.r,o.e,fmt(o.m)]))}
+ <h3 style="margin-top:14px">Livreurs</h3>${table(['Livreur','Cmd','Livrées','Retours','Encaissé (DH)'],sorted(liv).map(([n,o])=>[n,o.c,o.l,o.r,fmt(o.m)]))}
  <h3 style="margin-top:14px">Emballage par employé</h3>${table(['Employé','Commandes'],sorted(emb))}
  <h3 style="margin-top:14px">Tirage par employé</h3>${table(['Employé','Tirages','Tirées','Revenues'],sorted(tir).map(([n,o])=>[n,o.n,o.t,o.j]))}${XB}`;
  setX('Rapport général',h,body,'rapport_general')}
@@ -373,7 +378,7 @@ async function saveSC(){const date=$('#scd').value,type=$('#sct').value;if(!date
  $('#scn').value=$('#sco').value='';alert('Enregistré ✅');loadSC()}
 async function searchSC(){const q=$('#scq').value.trim();if(!q)return;const g=await db.collection('entries').orderBy().startAt('sc_service_').endAt('sc_service_\uf8ff').get();
  const r=g.docs.map(d=>d.data()).filter(x=>x.cmds.some(c=>c===q||c.includes(q))).sort((a,b)=>b.ts-a.ts);
- $('#scs').innerHTML=r.length?`<div class=bad>${r.length} cas pour cette commande</div>`+table(['Date','Type','Zone','Opératrice','Par'],r.map(x=>[x.date,x.type,SCZ[x.zone],x.op||'—',x.by])):'<div class=ok2>✅ Aucun cas pour cette commande</div>'}
+ $('#scs').innerHTML=r.length?`<div class=bad>${r.length} cas pour cette commande</div>`+table(['Date','Type','Zone','Opératrice','Note'],r.map(x=>[x.date,x.type,SCZ[x.zone],x.op||'—',x.note||'—'])):'<div class=ok2>✅ Aucun cas pour cette commande</div>'}
 async function delSC(id){if(!(await yes('Supprimer ce cas ?')))return;await db.collection('entries').doc(id).delete();loadSC()}
 async function loadSC(){let rows=await qr('sc','service');const f=$('#scf')?$('#scf').value:'';if(f)rows=rows.filter(r=>r.op===f);rows.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts);
  const K=Object.keys(SCZ),byT={},byD={},byO={};let tot=0,cm=0;
