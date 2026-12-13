@@ -21,7 +21,7 @@ button{background:var(--rose);color:#fff;border:0;font-weight:600}button.s{backg
 .card{display:block;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--rose);padding:18px;margin:10px 12px;border-radius:12px;font-size:18px;font-weight:600;width:calc(100% - 24px)}
 .card small{display:block;font-weight:400;color:var(--mut);font-size:13px}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
-.row.f button{flex:1}.bad{color:var(--ko);font-weight:700}.ok2{color:var(--ok);font-weight:700}.zc{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.zc h4{margin:0 0 4px;color:var(--rose);font-size:17px}.zc.tot{background:#fbf3f6;border-color:var(--rose)}.sec{font-size:12px;color:var(--mut);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.kv{background:#f8eef2;border-radius:8px;padding:8px}.kv span{display:block;font-size:12px;color:var(--mut)}.kv b{font-size:18px}.kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{flex:1;min-width:100px;background:#f8eef2;border-radius:10px;padding:10px}.kp b{display:block;font-size:20px}
+.row.f button{flex:1}.bad{color:var(--ko);font-weight:700}.ok2{color:var(--ok);font-weight:700}.zc{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.zc h4{margin:0 0 4px;color:var(--rose);font-size:17px}.zc.tot{background:#fbf3f6;border-color:var(--rose)}.sec{font-size:12px;color:var(--mut);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.kv{background:#f8eef2;border-radius:8px;padding:8px}.kv span{display:block;font-size:12px;color:var(--mut)}.kv b{font-size:18px}.ln{display:grid;grid-template-columns:1fr 112px 22px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.ln input{margin:0;text-align:right}.ln b.muted{display:block;font-size:12px;margin-top:2px}.kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{flex:1;min-width:100px;background:#f8eef2;border-radius:10px;padding:10px}.kp b{display:block;font-size:20px}
 .tour{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}label.chip{display:inline-flex;align-items:center;gap:6px;background:#f8eef2;border-radius:20px;padding:6px 12px;font-size:14px;margin:0}label.chip input{width:auto;margin:0;padding:0}.tour input{padding:8px}
 </style></head><body><div id="app"></div>
 <script>
@@ -84,7 +84,7 @@ const zoneOk=z=>ZONES[z].mods.some(m=>canMod(z,m));
 function go(s,o={}){hist.push(nav);nav={s,...o};render()}
 function back(){nav=hist.pop()||{s:'home'};render()}
 function hdr(t){return`<div class=top>${hist.length?'<button class=ic onclick="back()">←</button>':''}<b>${t}</b><button class=ic onclick="auth.signOut()" title="Déconnexion">⎋</button></div>`}
-function render(){stopCam();if(!me)return vLogin();({home:vHome,city:vCity,zone:vZone,mod:vMod,users:vUsers,all:vAll,sc:vSC})[nav.s]()}
+function render(){stopCam();if(!me)return vLogin();({home:vHome,city:vCity,zone:vZone,mod:vMod,users:vUsers,all:vAll,sc:vSC,ach:vAch,acdoc:vACdoc,acp:vACP})[nav.s]()}
 function autoNav(){const p=[];for(const z in ZONES)for(const m of ZONES[z].mods)if(canMod(z,m))p.push([z,m]);
  if(p.length===1&&!canSC()){hist=[{s:'home'}];nav={s:'mod',z:p[0][0],m:p[0][1]}}else if(!p.length&&canSC()){hist=[{s:'home'}];nav={s:'sc'}}}
 
@@ -112,7 +112,7 @@ function doLogin(){const n=$('#ln').value.trim(),p=$('#lp').value.trim();if(!n||
 // ---------- accueil / villes / zones ----------
 function vHome(){const cs=CITIES.filter(c=>c.zs.some(zoneOk));
  A.innerHTML=hdr('Beauty Market · '+esc(me.name))+(isSuper()&&Date.now()-(LS.get('bm_bk')||0)>7*864e5?`<div class=c style="color:var(--ko);font-weight:600">⚠️ Fais une sauvegarde : Utilisateurs & accès ← Sauvegarde des données.</div>`:'')+cs.map(c=>`<button class=card onclick="${c.zs.length>1?`go('city',{c:'${c.k}'})`:`go('zone',{z:'${c.zs[0]}'})`}">${c.n}${c.zs.length>1?'<small>Tanger · Hors Tanger</small>':''}</button>`).join('')
- +(canSC()?`<button class=card onclick="go('sc')">Service client<small>Cas, réclamations et erreurs</small></button>`:'')+(isSuper()?`<button class=card onclick="go('users')">Utilisateurs & accès<small>Créer les comptes, rôles, zones</small></button>`:'')
+ +(canSC()?`<button class=card onclick="go('sc')">Service client<small>Cas, réclamations et erreurs</small></button>`:'')+(hasP('achats')?`<button class=card onclick="go('ach')">Achats<small>Bons de commande, réceptions BL, produits</small></button>`:'')+(isSuper()?`<button class=card onclick="go('users')">Utilisateurs & accès<small>Créer les comptes, rôles, zones</small></button>`:'')
  +(isSuper()?`<button class=card onclick="go('all')">Rapport général<small>Tirage, livraison et emballage de toutes les zones</small></button>`:'')}
 function vCity(){const c=CITIES.find(x=>x.k===nav.c);A.innerHTML=hdr(c.n)+c.zs.filter(zoneOk).map(z=>`<button class=card onclick="go('zone',{z:'${z}'})">${ZONES[z].n}</button>`).join('')}
 function vZone(){const z=nav.z;A.innerHTML=hdr(ZONES[z].n)+ZONES[z].mods.filter(m=>canMod(z,m)).map(m=>`<button class=card onclick="go('mod',{z:'${z}',m:'${m}'})">${MN[m]}</button>`).join('')}
@@ -399,12 +399,113 @@ async function bkExport(){try{const j=await api({op:'dump'});await saveBlob(new 
 function bkImport(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{let o;try{o=JSON.parse(await i.files[0].text());if(!Array.isArray(o.rows))throw 0}catch(e){return alert('Fichier invalide')}
  if(!(await yes(`Restaurer ${o.rows.length} lignes ? Les lignes existantes avec le même identifiant seront remplacées.`)))return;
  try{for(let k=0;k<o.rows.length;k+=1500)await api({op:'restore',rows:o.rows.slice(k,k+1500)});alert('Restauré ✅ ('+o.rows.length+' lignes)')}catch(e){alert(e.message)}};i.click()}
+// ---------- ACHATS : bons de commande, réceptions BL, produits ----------
+const TVA=0.2,r2=x=>Math.round((x+Number.EPSILON)*100)/100,puht=(pvp,m)=>pvp/1.2*(1-m/100);
+const fr2=x=>r2(x).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/[\u202f\u00a0]/g,' '),euro=x=>fr2(x)+' DH';
+const mh=l=>r2(l.qty*puht(l.pvp,l.m));
+function docTot(lines){const ht=r2(lines.reduce((a,l)=>a+mh(l),0)),tva=r2(ht*TVA);return{ht,tva,ttc:r2(ht+tva)}}
+const SEED=[['5060565103757','REVOX B77 RETINOL SERUM UNIFYING REGENERATOR 30ml',79],['5060565106352','REVOX B77 ZITCARE AHA.BHA.PHA. FACE WASH',79],['5060565103030','REVOX B77 JUST DAILY SUN SHIELD UVA+UVB FILTERS SPF50+ WITH HYALURONIC ACID, 30 ml',79],['5060565106468','REVOX B77 JUST DAILY SUN SHIELD FOR OILY SKIN, 30ml',79],['5060565102828','REVOX B77 JUST VITAMIN C 2% SUSPENSION',79],['5060565103870','REVOX B77 JUST MARINE COLLAGEN + HA ALGAE SOLUTION, 30ml',79],['5060565107854','REVOX B77 JUST RETINAL SERUM, 30ml',79],['5060565106383','REVOX B77 ZITCARE AHA.BHA.PHA. SPOT',69],['5060565104976','REVOX B77 JUST HYALURONIC ACID 3% HYDRATING FACE WASH, 250 ml',79],['5060565103559','REVOX B77 BUZZ Face Cleansing gel 180ml',69],['5060565102613','REVOX B77 HYALURONIC ACID LIP FILLER,12ml',69],['5060565101340','REVOX B77 JUST CAFFEINE 5%, 30ml',79],['5060565106369','REVOX B77 ZITCARE AHA.BHA.PHA. MULTI SERUM',79],['5060565103207','REVOX B77 JAPANESE RITUAL SMOOTHING FACE SERUM',69],['5060565106284','REVOX B77 JUST CENTELLA ASIATICA 100%, 30ml',79],['5060565106710','REVOX B77 PLEX MOLECULAR REPAIR MASK, 50ML',89],['5060565103078','REVOX B77 JAPANESE RITUAL TONIC - MOISTURIZING',75],['5060565103955','REVOX B77 JUST LACTIC ACID + HA GENTLE PEELING SOLUTION, 30ml',79],['5060565104938','REVOX B77 PLEX BOND CARE CONDITIONER STEP 5',120],['5060565104952','REVOX B77 PLEX BOND REPAIRING OIL STEP 7 , 30ML',130],['5060565104914','REVOX B77 PLEX HAIR PERFECTING TREATMENT STEP 3.260 ML',140],['5060565105300','REVOX B77 JAPANESE RITUAL 3 MINUTE ULTRA',75],['5060655101333','B77 JUST AHA ACIDS 30ml',79],['5060565102668','REVOX B77 BIO ROSEHIP OIL 100% PURE 30ml',75],['5060565101326','REVOX B77 JUST Oil Blend, 30ml',79]];
+let ACP=[],ACS=[],AC=null,ACSUG=[];
+async function acLoad(){const[a,b]=await Promise.all([db.collection('config').doc('ach_prod').get(),db.collection('config').doc('ach_sup').get()]);ACP=(a.exists&&a.data().list)||[];ACS=(b.exists&&b.data().list)||[];if(!ACS.length)ACS=['Good Brands Morocco']}
+const acSaveP=()=>db.collection('config').doc('ach_prod').set({list:ACP}),acSaveS=()=>db.collection('config').doc('ach_sup').set({list:ACS});
+const dmy=d=>d.split('-').reverse().join('/');
+// --- liste / rapport
+async function vAch(){const d=new Date(),f=x=>x.toLocaleDateString('en-CA');R={a:f(new Date(d.getFullYear(),d.getMonth(),1)),b:f(new Date(d.getFullYear(),d.getMonth()+1,0))};
+ A.innerHTML=hdr('Achats')+`<div class=c><div class="row f"><button onclick="acNew('BC')">+ Bon de commande</button><button onclick="acNew('BL')">+ Réception BL</button></div><button class=s onclick="go('acp')">Produits (catalogue)</button></div>`+rangeUI()+'<div class=c><select id=acf onchange="loadAch()"></select></div><div id=out class=c>Chargement…</div>';
+ await acLoad();$('#acf').innerHTML='<option value="">Tous les fournisseurs</option>'+ACS.map(n=>`<option>${esc(n)}</option>`).join('');nav.load=loadAch;loadAch()}
+async function loadAch(){let rows=await qr('ac','achat');const f=$('#acf')?$('#acf').value:'';if(f)rows=rows.filter(r=>r.supplier===f);rows.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts);window._ac=rows;
+ const bl=rows.filter(r=>r.type==='BL'),bc=rows.filter(r=>r.type==='BC'&&r.status!=='reçu');let ht=0,ttc=0,paid=0;const prod={},sup={};
+ bl.forEach(r=>{ht+=r.ht;ttc+=r.ttc;paid+=r.paid||0;const s=sup[r.supplier]=sup[r.supplier]||{t:0,p:0};s.t+=r.ttc;s.p+=r.paid||0;r.lines.forEach(l=>{const p=prod[l.name]=prod[l.name]||{q:0,m:0};p.q+=l.qty;p.m+=mh(l)})});
+ const st=r=>r.type==='BC'?(r.status||'commandé'):(Math.round((r.paid||0)*100)>=Math.round(r.ttc*100)?'payé':r.paid?'payé partiel':'à payer');
+ const cards=rows.map(r=>`<div class=zc style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>${r.type==='BC'?'Commande':'BL'} ${esc(r.num)}</b><b>${euro(r.ttc)}</b></div><div class=muted>${esc(r.supplier)} · ${dmy(r.date)} · ${st(r)}${r.type==='BL'&&r.supTotal!=null&&Math.abs(r.supTotal-r.ttc)>0.05?` · <span class=bad>écart ${euro(r.ttc-r.supTotal)}</span>`:''}${r.type==='BC'&&r.status==='partiel'?' · <span class=bad>livraison incomplète</span>':''}</div>
+  <div class="row f" style="margin-top:6px"><button class=s onclick="acPdf('${r.id}')">PDF</button><button class=s onclick="acXls('${r.id}')">Excel</button>${r.type==='BC'&&r.status!=='reçu'?`<button class=s onclick="acRecv('${r.id}')">Réceptionner</button>`:''}${r.type==='BL'?`<button class=s onclick="acPay('${r.id}')">Paiement</button>`:''}<button class=d style="flex:0 0 auto;width:auto" onclick="acDel('${r.id}')">✕</button></div></div>`).join('');
+ $('#out').innerHTML=`<div class=kp><div>Achats reçus (TTC)<b>${euro(ttc)}</b></div><div>Payé<b class=ok2>${euro(paid)}</b></div><div>Reste à payer<b class="${ttc-paid>0.04?'bad':'ok2'}">${euro(ttc-paid)}</b></div><div>Commandes en cours<b>${bc.length}</b></div></div>
+ <h3 style="margin-top:12px">Par fournisseur</h3>${table(['Fournisseur','Total TTC','Payé','Reste'],Object.entries(sup).map(([n,o])=>[n,fr2(o.t),fr2(o.p),fr2(o.t-o.p)]))}
+ <h3 style="margin-top:14px">Par produit (reçu)</h3>${table(['Produit','Qté','Montant HT'],Object.entries(prod).sort((a,b)=>b[1].m-a[1].m).slice(0,40).map(([n,o])=>[n,o.q,fr2(o.m)]))}
+ <h3 style="margin-top:14px">Documents</h3>${cards||'<p class=muted>Aucun document sur cette période.</p>'}${XB}`;
+ setX('Achats',['Type','N°','Fournisseur','Date','Montant HT','TVA','Total TTC','Payé','Statut'],rows.map(r=>[r.type,r.num,r.supplier,r.date,r.ht,r.tva,r.ttc,r.paid||0,st(r)]),'achats')}
+async function acDel(id){if(!(await yes('Supprimer ce document ?')))return;await db.collection('entries').doc(id).delete();loadAch()}
+async function acPay(id){const d=(window._ac||[]).find(r=>r.id===id);if(!d)return;const left=r2(d.ttc-(d.paid||0));const v=await askText(`Montant payé (reste ${fr2(left)} DH) ?`);if(!v)return;const n=N(v.replace(',','.'));if(n<=0)return;
+ await db.collection('entries').doc(id).set({...d,id:undefined,paid:r2((d.paid||0)+n),pay:[...(d.pay||[]),{date:today(),amount:n}]});loadAch()}
+// --- éditeur de document
+function acNew(type){const n=new Date(),pad=x=>String(x).padStart(2,'0');AC={type,supplier:'',date:today(),num:type==='BC'?`BC-${n.getFullYear()}${pad(n.getMonth()+1)}${pad(n.getDate())}-${pad(n.getHours())}${pad(n.getMinutes())}`:'',lines:[],bc:null,supTotal:'',note:''};go('acdoc')}
+function acRecv(id){const d=(window._ac||[]).find(r=>r.id===id);if(!d)return;AC={type:'BL',supplier:d.supplier,date:today(),num:'',lines:d.lines.map(l=>({...l,cmd:l.qty})),bc:id,supTotal:'',note:''};go('acdoc')}
+async function vACdoc(){await acLoad();const a=AC;if(!a.supplier)a.supplier=ACS[0];
+ A.innerHTML=hdr(a.type==='BC'?'Bon de commande':'Réception BL'+(a.bc?' (d’une commande)':''))+`<div class=c><div class=row><select id=acs onchange="AC.supplier=this.value">${ACS.map(n=>`<option ${n===a.supplier?'selected':''}>${esc(n)}</option>`).join('')}</select><button class=s onclick="acAddSup()">+ fournisseur</button></div>
+ <input type=date id=acd value="${a.date}" onchange="AC.date=this.value"><input id=acn placeholder="${a.type==='BC'?'N° de commande':'N° du BL (écrit par le fournisseur)'}" value="${esc(a.num)}" oninput="AC.num=this.value">
+ <input id=acq placeholder="Scanner un produit ou chercher (nom / réf)" autocomplete=off onkeydown="acKey(event)" oninput="acSug()"><div id=acsg></div></div>
+ <div class=c><div id=acl></div><div id=act></div></div>
+ <div class=c>${a.type==='BL'?`<input id=acst type=number inputmode=decimal placeholder="Total TTC écrit sur le BL du fournisseur (pour vérifier)" value="${a.supTotal}" oninput="AC.supTotal=this.value;acTot()">`:''}<input placeholder="Note (optionnel)" value="${esc(a.note)}" oninput="AC.note=this.value"><button onclick="saveAC()">Enregistrer</button></div>`;acDraw()}
+async function acAddSup(){const n=await askText('Nom du fournisseur ?');if(!n)return;ACS.push(n);AC.supplier=n;await acSaveS();vACdoc()}
+function acDraw(){const a=AC;$('#acl').innerHTML=a.lines.length?a.lines.map((l,i)=>{const diff=l.cmd!=null&&l.qty!==l.cmd;return`<div class=ln><div><b>${esc(l.name)}</b><div class=muted>${esc(l.ref)} · PU HT ${fr2(puht(l.pvp,l.m))}${l.cmd!=null?` · commandé ${l.cmd}`:''}</div></div><div><input type=number inputmode=numeric min=0 value="${l.qty}" class="${diff?'bad':''}" oninput="AC.lines[${i}].qty=N(this.value);acTot(${i})"><b id=lm${i} class=muted>${euro(mh(l))}</b></div><a href="#" class=bad onclick="AC.lines.splice(${i},1);acDraw();return false">✕</a></div>`}).join(''):'<p class=muted>Aucun produit : scanne un code-barres ou cherche par nom.</p>';acTot()}
+function acTot(i){const a=AC,t=docTot(a.lines);if(i!=null){const e=$('#lm'+i);if(e)e.textContent=euro(mh(a.lines[i]))}
+ let x=`<div class=kp style="margin-top:10px"><div>Montant HT<b>${euro(t.ht)}</b></div><div>TVA 20%<b>${euro(t.tva)}</b></div><div>Total TTC<b>${euro(t.ttc)}</b></div></div>`;
+ if(a.type==='BL'&&a.supTotal!==''&&a.supTotal!=null){const d=r2(t.ttc-N(a.supTotal));x+=Math.abs(d)<0.05?'<p class=ok2>✅ Le total correspond au BL du fournisseur</p>':`<p class=bad>⚠️ Écart de ${euro(d)} avec le BL du fournisseur</p>`}
+ $('#act').innerHTML=x}
+function acKey(e){const q=e.target;if(e.key==='Enter'||e.code==='Enter'||e.code==='NumpadEnter'||e.key==='Tab'){e.preventDefault();const v=q.value.trim();q.value='';$('#acsg').innerHTML='';return acAdd(v)}
+ if(e.ctrlKey||e.altKey||e.metaKey)return;const ch=usChar(e);if(ch!==null){e.preventDefault();q.value+=ch;acSug()}}
+const acFind=v=>{const t=v.toLowerCase();return ACP.filter(p=>p.ref===v||p.name.toLowerCase().includes(t)||p.ref.includes(v))};
+function acShow(list){ACSUG=list.slice(0,8);$('#acsg').innerHTML=ACSUG.map((p,i)=>`<button class=s style="text-align:left" onclick="acPick(${i})">${esc(p.name)}</button>`).join('')||'<p class=muted>Aucun produit trouvé</p>'}
+function acSug(){const v=$('#acq').value.trim();if(v.length<2){$('#acsg').innerHTML='';return}acShow(acFind(v))}
+function acPick(i){acPush(ACSUG[i]);$('#acq').value='';$('#acsg').innerHTML=''}
+function acPush(p){const l=AC.lines.find(x=>x.ref===p.ref);if(l)l.qty++;else AC.lines.push({ref:p.ref,name:p.name,pvp:p.pvp,m:p.m,qty:1});acDraw()}
+function acAdd(v){if(!v)return;const ex=ACP.find(p=>p.ref===v);if(ex)return acPush(ex);const f=acFind(v);if(f.length===1)return acPush(f[0]);if(f.length>1)return acShow(f);alert('Produit introuvable : '+v+' (ajoute-le dans Produits)')}
+async function saveAC(){const a=AC;if(!a.supplier)return alert('Choisis un fournisseur');if(!a.lines.length)return alert('Ajoute au moins un produit');if(!a.num)return alert('Écris le n° du '+(a.type==='BC'?'bon de commande':'BL'));
+ const t=docTot(a.lines),id=`ac_achat_${a.date}_${Date.now()}`;
+ const doc={z:'ac',m:'achat',type:a.type,supplier:a.supplier,num:a.num,date:a.date,lines:a.lines,ht:t.ht,tva:t.tva,ttc:t.ttc,bc:a.bc||null,supTotal:(a.supTotal===''||a.supTotal==null)?null:N(a.supTotal),note:a.note||'',paid:0,pay:[],status:a.type==='BC'?'commandé':'reçu',by:me.name,ts:Date.now()};
+ try{await db.collection('entries').doc(id).set(doc);
+  if(a.bc){const b=await db.collection('entries').doc(a.bc).get();if(b.exists){const bd=b.data(),ok=bd.lines.every(l=>{const r=a.lines.find(x=>x.ref===l.ref);return r&&r.qty>=l.qty});await db.collection('entries').doc(a.bc).set({...bd,status:ok?'reçu':'partiel',recv:[...(bd.recv||[]),id]})}}
+  alert('Enregistré ✅');AC=null;back()}catch(e){alert(e.message)}}
+// --- export Excel / PDF (même présentation que le BL du fournisseur)
+const acName=d=>(d.type==='BC'?'Bon de commande':'BL')+' N° '+d.num;
+async function acXls(id){const d=(window._ac||[]).find(r=>r.id===id);if(!d)return;
+ const rows=d.lines.map(l=>{const c=puht(l.pvp,l.m);return[l.ref,l.name,l.qty,r2(c),r2(c*1.2),l.pvp,l.m,mh(l),r2(mh(l)*1.2)]});
+ rows.push(['','','','','','','','',''],['','','','','','','','Montant HT',d.ht],['','','','','','','','TVA 20%',d.tva],['','','','','','','','Total TTC',d.ttc]);
+ saveBlob(xlsx(acName(d)+' · '+d.supplier+' · '+dmy(d.date),['Réf','Désignation','Qté','PU HT','PU TTC','PVP','Marge %','Montant HT','Montant TTC'],rows),(d.type==='BC'?'commande':'BL')+'_'+slug(d.num)+'.xlsx')}
+async function acPdf(id){const d=(window._ac||[]).find(r=>r.id===id);if(d)saveBlob(acPdfBlob(d),(d.type==='BC'?'commande':'BL')+'_'+slug(d.num)+'.pdf')}
+function pdfPages(pages){let out='%PDF-1.4\n';const off=[],add=s=>{off.push(out.length);out+=`${off.length} 0 obj\n${s}\nendobj\n`};
+ add('<</Type/Catalog/Pages 2 0 R>>');add(`<</Type/Pages/Kids[${pages.map((_,i)=>`${5+2*i} 0 R`).join(' ')}]/Count ${pages.length}>>`);
+ add('<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>');add('<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>');
+ pages.forEach((c,i)=>{add(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${6+2*i} 0 R>>`);add(`<</Length ${c.length}>>\nstream\n${c}\nendstream`)});
+ const xr=out.length;out+=`xref\n0 ${off.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${off.length+1}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
+ return new Blob([Uint8Array.from(out,c=>c.charCodeAt(0))],{type:'application/pdf'})}
+function acPdfBlob(d){const cv=document.createElement('canvas').getContext('2d');
+ const L=v=>String(v??'').replace(/[’‘]/g,"'").replace(/[—–·→]/g,'-').replace(/[^\x00-\xff]/g,'?'),E=t=>L(t).replace(/[\\()]/g,'\\$&'),W=(t,fs,b)=>{cv.font=(b?'bold ':'')+fs+'px Helvetica, Arial, sans-serif';return cv.measureText(L(t)).width};
+ const pages=[];let s='';
+ const T=(t,x,y,fs=8,b=0,right=0)=>{s+=`BT /F${b?2:1} ${fs} Tf ${(right?x-W(t,fs,b):x).toFixed(1)} ${y.toFixed(1)} Td (${E(t)}) Tj ET\n`},Ln=(x1,y1,x2,y2,g=.8)=>{s+=`${g} G 0.5 w ${x1} ${y1} m ${x2} ${y2} l S\n`},Rc=(x,y,w,h,g)=>{s+=`${g} g ${x} ${y} ${w} ${h} re f 0 g\n`};
+ const C={q:276,pu:316,put:354,pvp:388,mg:426,mh:486,mt:555};
+ const th=y=>{Rc(40,y-6,515,16,.93);T('DÉSIGNATION',42,y,7,1);[['QTÉ',C.q],['P.U HT',C.pu],['P.U TTC',C.put],['PVP',C.pvp],['MARGE %',C.mg],['MONTANT HT',C.mh],['MONTANT TTC',C.mt]].forEach(([t,x])=>T(t,x,y,6.5,1,1))};
+ const wrap=t=>{const out=[];let cur='';String(t).split(' ').forEach(w=>{const n=cur?cur+' '+w:w;if(W(n,8)>205&&cur){out.push(cur);cur=w}else cur=n});if(cur)out.push(cur);return out};
+ T(d.supplier,40,800,16,1);['BEAUTY & MARKET LIGNE','12 Avenue Idriss 1er','TANGER','Maroc'].forEach((t,i)=>T(t,330,775-i*12,9,i==0));
+ T(acName(d).replace(' N°',' N°:').toUpperCase().replace('BL N°:','BL N°:'),40,700,17,1);T('Date : '+dmy(d.date),40,682,9);
+ let y=650;th(y);y-=16;
+ d.lines.forEach(l=>{const nm=wrap(l.name),h=Math.max(1,nm.length)*10+8;if(y-h<70){pages.push(s);s='';y=800;th(y);y-=16}
+  const c=puht(l.pvp,l.m);nm.forEach((t,i)=>T(t,42,y-10-i*10,8));
+  T(String(l.qty),C.q,y-10,8,0,1);T(fr2(c),C.pu,y-10,8,0,1);T(fr2(c*1.2),C.put,y-10,8,0,1);T(String(l.pvp).replace('.',',')+(Number.isInteger(+l.pvp)?',0':''),C.pvp,y-10,8,0,1);T(String(l.m),C.mg,y-10,8,0,1);T(euro(mh(l)),C.mh,y-10,8,0,1);T(euro(r2(mh(l)*1.2)),C.mt,y-10,8,0,1);
+  y-=h;Ln(40,y,555,y,.85)});
+ if(y<130){pages.push(s);s='';y=800}
+ y-=14;[['Montant HT',euro(d.ht),1],['TVA 20%',euro(d.tva),0],['Total',euro(d.ttc),1]].forEach(([a,b,bold],i)=>{Rc(330,y-18*(i+1)+4,225,18,i==2?.78:.93);T(a,336,y-18*(i+1)+10,9,bold);T(b,549,y-18*(i+1)+10,9,bold,1)});
+ y-=18*3+10;if(d.supTotal!=null){T('Total indiqué sur le BL du fournisseur : '+euro(d.supTotal)+(Math.abs(d.supTotal-d.ttc)>0.05?'  (écart '+euro(d.ttc-d.supTotal)+')':'  (conforme)'),40,y,8)}
+ if(d.note)T('Note : '+d.note,40,y-14,8);
+ pages.push(s);return pdfPages(pages.map((c,i)=>c+`BT /F1 7 Tf 40 28 Td (${E('Beauty Market - '+acName(d)+' - page '+(i+1)+'/'+pages.length)}) Tj ET\n`))}
+// --- catalogue produits
+async function vACP(){A.innerHTML=hdr('Produits (catalogue)')+`<div class=c><h3>Ajouter / modifier</h3><input id=pr placeholder="Référence (code-barres)"><input id=pn placeholder="Nom du produit"><div class=row><input id=pp type=number inputmode=decimal placeholder="PVP TTC"><input id=pm type=number inputmode=decimal placeholder="Marge %" value=35></div><button onclick="acSaveProd()">Enregistrer le produit</button></div>
+ <div class=c><h3>Importer</h3><p class=muted>Colle plusieurs produits : une ligne = référence;nom;PVP;marge</p><textarea id=pbulk rows=4 style="width:100%;font:inherit;padding:10px;border-radius:9px;border:1px solid var(--line)"></textarea><button class=s onclick="acBulk()">Importer les lignes</button><button class=s onclick="acSeed()">Charger les 25 produits du BL Good Brands</button></div>
+ <div class=c><input id=psq placeholder="Chercher un produit" oninput="acPList()"><div id=pl></div></div>`;await acLoad();acPList()}
+function acPList(){const q=($('#psq').value||'').toLowerCase(),l=ACP.filter(p=>!q||p.name.toLowerCase().includes(q)||p.ref.includes(q));
+ $('#pl').innerHTML=`<p class=muted>${ACP.length} produit(s)</p>`+l.slice(0,60).map(p=>`<div class=ln style="grid-template-columns:1fr auto auto"><div><b>${esc(p.name)}</b><div class=muted>${esc(p.ref)} · PVP ${p.pvp} · marge ${p.m}% · PU HT ${fr2(puht(p.pvp,p.m))}</div></div><a href="#" onclick="acEditProd('${esc(p.ref)}');return false">✎</a><a href="#" class=bad onclick="acDelProd('${esc(p.ref)}');return false">✕</a></div>`).join('')}
+function acEditProd(r){const p=ACP.find(x=>x.ref===r);if(!p)return;$('#pr').value=p.ref;$('#pn').value=p.name;$('#pp').value=p.pvp;$('#pm').value=p.m;window.scrollTo(0,0)}
+async function acDelProd(r){if(!(await yes('Supprimer ce produit du catalogue ?')))return;ACP=ACP.filter(p=>p.ref!==r);await acSaveP();acPList()}
+async function acUpsert(list){list.forEach(n=>{const i=ACP.findIndex(p=>p.ref===n.ref);if(i>=0)ACP[i]=n;else ACP.push(n)});await acSaveP();acPList()}
+async function acSaveProd(){const ref=$('#pr').value.trim(),name=$('#pn').value.trim(),pvp=N($('#pp').value),m=$('#pm').value===''?35:N($('#pm').value);if(!ref||!name||!pvp)return alert('Référence + nom + PVP');await acUpsert([{ref,name,pvp,m}]);$('#pr').value=$('#pn').value=$('#pp').value='';alert('Enregistré ✅')}
+async function acBulk(){const list=[];$('#pbulk').value.split('\n').forEach(t=>{const a=t.split(/[;\t]/).map(x=>x.trim());if(a.length>=3&&a[0]&&N(a[2].replace(',','.')))list.push({ref:a[0],name:a[1],pvp:N(a[2].replace(',','.')),m:a[3]?N(a[3].replace(',','.')):35})});if(!list.length)return alert('Aucune ligne valide (référence;nom;PVP;marge)');await acUpsert(list);$('#pbulk').value='';alert(list.length+' produit(s) importé(s) ✅')}
+async function acSeed(){await acUpsert(SEED.map(([ref,name,pvp])=>({ref,name,pvp,m:35})));alert('25 produits chargés ✅')}
 // ---------- UTILISATEURS (admin général) ----------
 const MNs={tirage:'Tirage',livraison:'Livraison',emballage:'Emballage',cathedis:'Cathedis'};
-function permsUI(sel,id){return`<div id=${id}>`+Object.keys(ZONES).map(z=>`<div class=sec>${ZONES[z].n}</div><div style="display:flex;flex-wrap:wrap;gap:6px">${ZONES[z].mods.map(m=>`<label class=chip><input type=checkbox value="${z}:${m}" data-m=${m} ${sel.includes(z+':'+m)?'checked':''}> ${MNs[m]}</label>`).join('')}</div>`).join('')+`<div class=sec>Général</div><label class=chip><input type=checkbox value=sc data-m=sc ${sel.includes('sc')?'checked':''}> Service client</label></div>`}
+function permsUI(sel,id){return`<div id=${id}>`+Object.keys(ZONES).map(z=>`<div class=sec>${ZONES[z].n}</div><div style="display:flex;flex-wrap:wrap;gap:6px">${ZONES[z].mods.map(m=>`<label class=chip><input type=checkbox value="${z}:${m}" data-m=${m} ${sel.includes(z+':'+m)?'checked':''}> ${MNs[m]}</label>`).join('')}</div>`).join('')+`<div class=sec>Général</div><label class=chip><input type=checkbox value=sc data-m=sc ${sel.includes('sc')?'checked':''}> Service client</label> <label class=chip><input type=checkbox value=achats data-m=achats ${sel.includes('achats')?'checked':''}> Achats</label></div>`}
 function togglePm(rid,pid){const r=$('#'+rid).value,b=$('#'+pid);b.style.display=r==='super'?'none':'block';b.querySelectorAll('label.chip').forEach(l=>{l.style.display=r==='employee'&&l.querySelector('input').dataset.m!=='emballage'?'none':'inline-flex'})}
 const readPerms=(id,role)=>[...document.querySelectorAll('#'+id+' input:checked')].map(i=>i.value).filter(v=>role!=='employee'||v.endsWith(':emballage'));
-function permText(u){if(u.role==='super')return 'Admin général : accès à tout';const g={};(permsOf(u)||[]).forEach(k=>{if(k==='sc'){g['Service client']=[];return}const[z,m]=k.split(':'),n=ZONES[z]?ZONES[z].n:z;(g[n]=g[n]||[]).push(MNs[m]||m)});
+function permText(u){if(u.role==='super')return 'Admin général : accès à tout';const g={};(permsOf(u)||[]).forEach(k=>{if(k==='sc'){g['Service client']=[];return}if(k==='achats'){g['Achats']=[];return}const[z,m]=k.split(':'),n=ZONES[z]?ZONES[z].n:z;(g[n]=g[n]||[]).push(MNs[m]||m)});
  return(u.role==='admin'?'Admin · ':'Employé · ')+(Object.entries(g).map(([z,m])=>m.length?`${z} : ${m.join(', ')}`:z).join(' | ')||'aucun accès')}
 async function vUsers(){A.innerHTML=hdr('Utilisateurs & accès')+`<div class=c><h3>Nouveau compte</h3><input id=un placeholder="Nom"><input id=up type=password inputmode=numeric placeholder="PIN (4 chiffres min.)">
  <select id=ur onchange="togglePm('ur','pmn')"><option value=employee>Employé (scan emballage seulement)</option><option value=admin>Admin (accès au choix)</option><option value=super>Admin général (tout)</option></select>
