@@ -21,7 +21,7 @@ button{background:var(--rose);color:#fff;border:0;font-weight:600}button.s{backg
 .card{display:block;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--rose);padding:18px;margin:10px 12px;border-radius:12px;font-size:18px;font-weight:600;width:calc(100% - 24px)}
 .card small{display:block;font-weight:400;color:var(--mut);font-size:13px}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
-.row.f button{flex:1}.bad{color:var(--ko);font-weight:700}.ok2{color:var(--ok);font-weight:700}.zc{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.zc h4{margin:0 0 4px;color:var(--rose);font-size:17px}.zc.tot{background:#fbf3f6;border-color:var(--rose)}.sec{font-size:12px;color:var(--mut);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.kv{background:#f8eef2;border-radius:8px;padding:8px}.kv span{display:block;font-size:12px;color:var(--mut)}.kv b{font-size:18px}.ln{display:grid;grid-template-columns:1fr 112px 22px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.ln input{margin:0;text-align:right}.ln b.muted{display:block;font-size:12px;margin-top:2px}.kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{flex:1;min-width:100px;background:#f8eef2;border-radius:10px;padding:10px}.kp b{display:block;font-size:20px}
+.row.f{flex-wrap:wrap}.row.f button{flex:1 1 80px}.bad{color:var(--ko);font-weight:700}.ok2{color:var(--ok);font-weight:700}.zc{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.zc h4{margin:0 0 4px;color:var(--rose);font-size:17px}.zc.tot{background:#fbf3f6;border-color:var(--rose)}.sec{font-size:12px;color:var(--mut);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.kv{background:#f8eef2;border-radius:8px;padding:8px}.kv span{display:block;font-size:12px;color:var(--mut)}.kv b{font-size:18px}.ln{display:grid;grid-template-columns:1fr 112px 22px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.ln input{margin:0;text-align:right}.ln b.muted{display:block;font-size:12px;margin-top:2px}.kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{flex:1;min-width:100px;background:#f8eef2;border-radius:10px;padding:10px}.kp b{display:block;font-size:20px}
 .tour{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}label.chip{display:inline-flex;align-items:center;gap:6px;background:#f8eef2;border-radius:20px;padding:6px 12px;font-size:14px;margin:0}label.chip input{width:auto;margin:0;padding:0}.tour input{padding:8px}
 </style></head><body><div id="app"></div>
 <script>
@@ -411,14 +411,14 @@ const acSaveP=()=>db.collection('config').doc('ach_prod').set({list:ACP}),acSave
 const dmy=d=>d.split('-').reverse().join('/');
 // --- liste / rapport
 async function vAch(){const d=new Date(),f=x=>x.toLocaleDateString('en-CA');R={a:f(new Date(d.getFullYear(),d.getMonth(),1)),b:f(new Date(d.getFullYear(),d.getMonth()+1,0))};
- A.innerHTML=hdr('Achats')+`<div class=c><div class="row f"><button onclick="acNew('BC')">+ Bon de commande</button><button onclick="acNew('BL')">+ Réception BL</button></div><button class=s onclick="go('acp')">Produits (catalogue)</button></div>`+rangeUI()+'<div class=c><select id=acf onchange="loadAch()"></select></div><div id=out class=c>Chargement…</div>';
+ A.innerHTML=hdr('Achats')+`<div class=c><div class="row f"><button onclick="acNew('BC')">+ Bon de commande</button><button onclick="acNew('BL')">+ Réception BL</button></div><button class=s onclick="acImport()">Importer un fichier du fournisseur (Excel / PDF)</button><button class=s onclick="go('acp')">Produits (catalogue)</button></div>`+rangeUI()+'<div class=c><select id=acf onchange="loadAch()"></select></div><div id=out class=c>Chargement…</div>';
  await acLoad();$('#acf').innerHTML='<option value="">Tous les fournisseurs</option>'+ACS.map(n=>`<option>${esc(n)}</option>`).join('');nav.load=loadAch;loadAch()}
 async function loadAch(){let rows=await qr('ac','achat');const f=$('#acf')?$('#acf').value:'';if(f)rows=rows.filter(r=>r.supplier===f);rows.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts);window._ac=rows;
  const bl=rows.filter(r=>r.type==='BL'),bc=rows.filter(r=>r.type==='BC'&&r.status!=='reçu');let ht=0,ttc=0,paid=0;const prod={},sup={};
  bl.forEach(r=>{ht+=r.ht;ttc+=r.ttc;paid+=r.paid||0;const s=sup[r.supplier]=sup[r.supplier]||{t:0,p:0};s.t+=r.ttc;s.p+=r.paid||0;r.lines.forEach(l=>{const p=prod[l.name]=prod[l.name]||{q:0,m:0};p.q+=l.qty;p.m+=mh(l)})});
  const st=r=>r.type==='BC'?(r.status||'commandé'):(Math.round((r.paid||0)*100)>=Math.round(r.ttc*100)?'payé':r.paid?'payé partiel':'à payer');
  const cards=rows.map(r=>`<div class=zc style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>${r.type==='BC'?'Commande':'BL'} ${esc(r.num)}</b><b>${euro(r.ttc)}</b></div><div class=muted>${esc(r.supplier)} · ${dmy(r.date)} · ${st(r)}${r.type==='BL'&&r.supTotal!=null&&Math.abs(r.supTotal-r.ttc)>0.05?` · <span class=bad>écart ${euro(r.ttc-r.supTotal)}</span>`:''}${r.type==='BC'&&r.status==='partiel'?' · <span class=bad>livraison incomplète</span>':''}</div>
-  <div class="row f" style="margin-top:6px"><button class=s onclick="acPdf('${r.id}')">PDF</button><button class=s onclick="acXls('${r.id}')">Excel</button>${r.type==='BC'&&r.status!=='reçu'?`<button class=s onclick="acRecv('${r.id}')">Réceptionner</button>`:''}${r.type==='BL'?`<button class=s onclick="acPay('${r.id}')">Paiement</button>`:''}<button class=d style="flex:0 0 auto;width:auto" onclick="acDel('${r.id}')">✕</button></div></div>`).join('');
+  <div class="row f" style="margin-top:6px"><button class=s onclick="acEdit('${r.id}')">Modifier</button><button class=s onclick="acPdf('${r.id}')">PDF</button><button class=s onclick="acXls('${r.id}')">Excel</button>${r.type==='BC'&&r.status!=='reçu'?`<button class=s onclick="acRecv('${r.id}')">Réceptionner</button>`:''}${r.type==='BL'?`<button class=s onclick="acPay('${r.id}')">Paiement</button>`:''}<button class=d style="flex:0 0 auto;width:auto" onclick="acDel('${r.id}')">✕</button></div></div>`).join('');
  $('#out').innerHTML=`<div class=kp><div>Achats reçus (TTC)<b>${euro(ttc)}</b></div><div>Payé<b class=ok2>${euro(paid)}</b></div><div>Reste à payer<b class="${ttc-paid>0.04?'bad':'ok2'}">${euro(ttc-paid)}</b></div><div>Commandes en cours<b>${bc.length}</b></div></div>
  <h3 style="margin-top:12px">Par fournisseur</h3>${table(['Fournisseur','Total TTC','Payé','Reste'],Object.entries(sup).map(([n,o])=>[n,fr2(o.t),fr2(o.p),fr2(o.t-o.p)]))}
  <h3 style="margin-top:14px">Par produit (reçu)</h3>${table(['Produit','Qté','Montant HT'],Object.entries(prod).sort((a,b)=>b[1].m-a[1].m).slice(0,40).map(([n,o])=>[n,o.q,fr2(o.m)]))}
@@ -428,16 +428,18 @@ async function acDel(id){if(!(await yes('Supprimer ce document ?')))return;await
 async function acPay(id){const d=(window._ac||[]).find(r=>r.id===id);if(!d)return;const left=r2(d.ttc-(d.paid||0));const v=await askText(`Montant payé (reste ${fr2(left)} DH) ?`);if(!v)return;const n=N(v.replace(',','.'));if(n<=0)return;
  await db.collection('entries').doc(id).set({...d,id:undefined,paid:r2((d.paid||0)+n),pay:[...(d.pay||[]),{date:today(),amount:n}]});loadAch()}
 // --- éditeur de document
-function acNew(type){const n=new Date(),pad=x=>String(x).padStart(2,'0');AC={type,supplier:'',date:today(),num:type==='BC'?`BC-${n.getFullYear()}${pad(n.getMonth()+1)}${pad(n.getDate())}-${pad(n.getHours())}${pad(n.getMinutes())}`:'',lines:[],bc:null,supTotal:'',note:''};go('acdoc')}
+const acAuto=()=>{const n=new Date(),pad=x=>String(x).padStart(2,'0');return`BC-${n.getFullYear()}${pad(n.getMonth()+1)}${pad(n.getDate())}-${pad(n.getHours())}${pad(n.getMinutes())}`};
+function acNew(type){AC={type,supplier:'',date:today(),num:type==='BC'?acAuto():'',lines:[],bc:null,supTotal:'',note:''};go('acdoc')}
 function acRecv(id){const d=(window._ac||[]).find(r=>r.id===id);if(!d)return;AC={type:'BL',supplier:d.supplier,date:today(),num:'',lines:d.lines.map(l=>({...l,cmd:l.qty})),bc:id,supTotal:'',note:''};go('acdoc')}
-async function vACdoc(){await acLoad();const a=AC;if(!a.supplier)a.supplier=ACS[0];
+let ACF='';
+async function vACdoc(){await acLoad();ACF='';const a=AC;if(!a.supplier)a.supplier=ACS[0];
  A.innerHTML=hdr(a.type==='BC'?'Bon de commande':'Réception BL'+(a.bc?' (d’une commande)':''))+`<div class=c><div class=row><select id=acs onchange="AC.supplier=this.value">${ACS.map(n=>`<option ${n===a.supplier?'selected':''}>${esc(n)}</option>`).join('')}</select><button class=s onclick="acAddSup()">+ fournisseur</button></div>
- <input type=date id=acd value="${a.date}" onchange="AC.date=this.value"><input id=acn placeholder="${a.type==='BC'?'N° de commande':'N° du BL (écrit par le fournisseur)'}" value="${esc(a.num)}" oninput="AC.num=this.value">
+ <select id=aty onchange="AC.type=this.value;if(AC.type==='BC'&&!AC.num)AC.num=acAuto();vACdoc()"><option value=BC ${a.type==='BC'?'selected':''}>Bon de commande</option><option value=BL ${a.type==='BL'?'selected':''}>Réception BL</option></select><input type=date id=acd value="${a.date}" onchange="AC.date=this.value"><input id=acn placeholder="${a.type==='BC'?'N° de commande':'N° du BL (écrit par le fournisseur)'}" value="${esc(a.num)}" oninput="AC.num=this.value">
  <input id=acq placeholder="Scanner un produit ou chercher (nom / réf)" autocomplete=off onkeydown="acKey(event)" oninput="acSug()"><div id=acsg></div></div>
- <div class=c><div id=acl></div><div id=act></div></div>
+ <div class=c>${a.lines.length>8?'<input id=acfl placeholder="Filtrer les lignes (nom / réf)" oninput="ACF=this.value;acDraw()">':''}<div id=acl></div><div id=act></div></div>
  <div class=c>${a.type==='BL'?`<input id=acst type=number inputmode=decimal placeholder="Total TTC écrit sur le BL du fournisseur (pour vérifier)" value="${a.supTotal}" oninput="AC.supTotal=this.value;acTot()">`:''}<input placeholder="Note (optionnel)" value="${esc(a.note)}" oninput="AC.note=this.value"><button onclick="saveAC()">Enregistrer</button></div>`;acDraw()}
 async function acAddSup(){const n=await askText('Nom du fournisseur ?');if(!n)return;ACS.push(n);AC.supplier=n;await acSaveS();vACdoc()}
-function acDraw(){const a=AC;$('#acl').innerHTML=a.lines.length?a.lines.map((l,i)=>{const diff=l.cmd!=null&&l.qty!==l.cmd;return`<div class=ln><div><b>${esc(l.name)}</b><div class=muted>${esc(l.ref)} · PU HT ${fr2(puht(l.pvp,l.m))}${l.cmd!=null?` · commandé ${l.cmd}`:''}</div></div><div><input type=number inputmode=numeric min=0 value="${l.qty}" class="${diff?'bad':''}" oninput="AC.lines[${i}].qty=N(this.value);acTot(${i})"><b id=lm${i} class=muted>${euro(mh(l))}</b></div><a href="#" class=bad onclick="AC.lines.splice(${i},1);acDraw();return false">✕</a></div>`}).join(''):'<p class=muted>Aucun produit : scanne un code-barres ou cherche par nom.</p>';acTot()}
+function acDraw(){const a=AC;$('#acl').innerHTML=a.lines.length?a.lines.map((l,i)=>{if(ACF&&!(l.name+l.ref).toLowerCase().includes(ACF.toLowerCase()))return'';const diff=l.cmd!=null&&l.qty!==l.cmd;return`<div class=ln><div><b>${esc(l.name)}</b><div class=muted>${esc(l.ref)} · PU HT ${fr2(puht(l.pvp,l.m))}${l.cmd!=null?` · commandé ${l.cmd}`:''}</div></div><div><input type=number inputmode=numeric min=0 value="${l.qty||''}" placeholder="0" class="${diff?'bad':''}" oninput="AC.lines[${i}].qty=N(this.value);acTot(${i})"><b id=lm${i} class=muted>${euro(mh(l))}</b></div><a href="#" class=bad onclick="AC.lines.splice(${i},1);acDraw();return false">✕</a></div>`}).join(''):'<p class=muted>Aucun produit : scanne un code-barres ou cherche par nom.</p>';acTot()}
 function acTot(i){const a=AC,t=docTot(a.lines);if(i!=null){const e=$('#lm'+i);if(e)e.textContent=euro(mh(a.lines[i]))}
  let x=`<div class=kp style="margin-top:10px"><div>Montant HT<b>${euro(t.ht)}</b></div><div>TVA 20%<b>${euro(t.tva)}</b></div><div>Total TTC<b>${euro(t.ttc)}</b></div></div>`;
  if(a.type==='BL'&&a.supTotal!==''&&a.supTotal!=null){const d=r2(t.ttc-N(a.supTotal));x+=Math.abs(d)<0.05?'<p class=ok2>✅ Le total correspond au BL du fournisseur</p>':`<p class=bad>⚠️ Écart de ${euro(d)} avec le BL du fournisseur</p>`}
@@ -450,12 +452,70 @@ function acSug(){const v=$('#acq').value.trim();if(v.length<2){$('#acsg').innerH
 function acPick(i){acPush(ACSUG[i]);$('#acq').value='';$('#acsg').innerHTML=''}
 function acPush(p){const l=AC.lines.find(x=>x.ref===p.ref);if(l)l.qty++;else AC.lines.push({ref:p.ref,name:p.name,pvp:p.pvp,m:p.m,qty:1});acDraw()}
 function acAdd(v){if(!v)return;const ex=ACP.find(p=>p.ref===v);if(ex)return acPush(ex);const f=acFind(v);if(f.length===1)return acPush(f[0]);if(f.length>1)return acShow(f);alert('Produit introuvable : '+v+' (ajoute-le dans Produits)')}
-async function saveAC(){const a=AC;if(!a.supplier)return alert('Choisis un fournisseur');if(!a.lines.length)return alert('Ajoute au moins un produit');if(!a.num)return alert('Écris le n° du '+(a.type==='BC'?'bon de commande':'BL'));
- const t=docTot(a.lines),id=`ac_achat_${a.date}_${Date.now()}`;
- const doc={z:'ac',m:'achat',type:a.type,supplier:a.supplier,num:a.num,date:a.date,lines:a.lines,ht:t.ht,tva:t.tva,ttc:t.ttc,bc:a.bc||null,supTotal:(a.supTotal===''||a.supTotal==null)?null:N(a.supTotal),note:a.note||'',paid:0,pay:[],status:a.type==='BC'?'commandé':'reçu',by:me.name,ts:Date.now()};
- try{await db.collection('entries').doc(id).set(doc);
-  if(a.bc){const b=await db.collection('entries').doc(a.bc).get();if(b.exists){const bd=b.data(),ok=bd.lines.every(l=>{const r=a.lines.find(x=>x.ref===l.ref);return r&&r.qty>=l.qty});await db.collection('entries').doc(a.bc).set({...bd,status:ok?'reçu':'partiel',recv:[...(bd.recv||[]),id]})}}
+async function saveAC(){const a=AC;if(!a.supplier)return alert('Choisis un fournisseur');if(!a.num)return alert('Écris le n° du '+(a.type==='BC'?'bon de commande':'BL'));
+ const lines=a.type==='BC'?a.lines.filter(l=>l.qty>0):a.lines;if(!lines.length||(a.type==='BC'&&!lines.length))return alert('Mets au moins une quantité');
+ const t=docTot(lines);let id=a.id;
+ try{if(!id||id.split('_')[2]!==a.date){if(id)await db.collection('entries').doc(id).delete();id=`ac_achat_${a.date}_${Date.now()}`}
+  const doc={z:'ac',m:'achat',type:a.type,supplier:a.supplier,num:a.num,date:a.date,lines,ht:t.ht,tva:t.tva,ttc:t.ttc,bc:a.bc||null,supTotal:(a.supTotal===''||a.supTotal==null)?null:N(a.supTotal),note:a.note||'',paid:0,pay:[],status:a.type==='BC'?'commandé':'reçu',by:me.name,ts:Date.now(),...(a.keep||{})};
+  await db.collection('entries').doc(id).set(doc);
+  if(a.bc){const b=await db.collection('entries').doc(a.bc).get();if(b.exists){const bd=b.data(),ok=bd.lines.every(l=>{const r=lines.find(x=>x.ref===l.ref);return r&&r.qty>=l.qty});await db.collection('entries').doc(a.bc).set({...bd,status:ok?'reçu':'partiel',recv:[...new Set([...(bd.recv||[]),id])]})}}
   alert('Enregistré ✅');AC=null;back()}catch(e){alert(e.message)}}
+function acEdit(id){const d=(window._ac||[]).find(r=>r.id===id);if(!d)return;AC={id:d.id,type:d.type,supplier:d.supplier,date:d.date,num:d.num,lines:d.lines.map(l=>({...l})),bc:d.bc||null,supTotal:d.supTotal==null?'':d.supTotal,note:d.note||'',keep:{paid:d.paid||0,pay:d.pay||[],status:d.status,recv:d.recv,by:d.by,ts:d.ts}};go('acdoc')}
+// --- Importer le fichier du fournisseur (Excel .xlsx / CSV / PDF)
+const nn=v=>{if(v==null||v==='')return 0;if(typeof v==='number')return v;const n=parseFloat(String(v).replace(/[\s\u00a0\u202f]/g,'').replace(/DH|MAD/gi,'').replace(',','.'));return isNaN(n)?0:n};
+async function unz(f){if(f.method===0)return f.data;if(typeof DecompressionStream==='undefined')throw Error('navigateur trop ancien : enregistre le fichier en CSV');return new Uint8Array(await new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}
+async function readXlsx(file){const buf=await file.arrayBuffer(),dv=new DataView(buf),u8=new Uint8Array(buf);let e=u8.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('fichier Excel invalide (.xlsx attendu)');
+ const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const F={},td=new TextDecoder();
+ for(let i=0;i<n;i++){const method=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true),name=td.decode(u8.subarray(p+46,p+46+nl)),st=off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true);F[name]={method,data:u8.subarray(st,st+csz)};p+=46+nl+el+cl}
+ const xml=async k=>F[k]?new DOMParser().parseFromString(td.decode(await unz(F[k])),'text/xml'):null;
+ const ssd=await xml('xl/sharedStrings.xml'),ss=ssd?[...ssd.getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join('')):[];
+ const sk=Object.keys(F).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))[0];if(!sk)throw Error('aucune feuille trouvée');
+ const sh=await xml(sk),rows=[];
+ for(const c of sh.getElementsByTagName('c')){const m=/^([A-Z]+)(\d+)$/.exec(c.getAttribute('r')||'');if(!m)continue;let ci=0;for(const ch of m[1])ci=ci*26+ch.charCodeAt(0)-64;ci--;const ri=+m[2]-1,t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0];let val='';
+  if(t==='s'&&v)val=ss[+v.textContent]??'';else if(t==='inlineStr')val=[...c.getElementsByTagName('t')].map(x=>x.textContent).join('');else if(v)val=t==='str'||t==='b'?v.textContent:(isNaN(+v.textContent)?v.textContent:+v.textContent);
+  (rows[ri]=rows[ri]||[])[ci]=val}
+ return Array.from(rows,r=>Array.from(r||[],x=>x??''))}
+function parseCsv(txt){const first=txt.split(/\r?\n/)[0]||'',d=[';','\t',','].map(x=>[x,first.split(x).length]).sort((a,b)=>b[1]-a[1])[0][0],rows=[];let r=[],c='',q=false;
+ for(let i=0;i<txt.length;i++){const ch=txt[i];if(q){if(ch==='"'&&txt[i+1]==='"'){c+='"';i++}else if(ch==='"')q=false;else c+=ch}else if(ch==='"')q=true;else if(ch===d){r.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&txt[i+1]==='\n')i++;r.push(c);c='';rows.push(r);r=[]}else c+=ch}
+ if(c||r.length){r.push(c);rows.push(r)}return rows}
+const snapM=m=>Math.abs(m-Math.round(m))<0.1?Math.round(m):m;
+function rowsToLines(rows){const NAME=/d[ée]signation|produit|libell|article|nom/i,QTY=/qt[ée]|quantit/i;
+ let H=rows.findIndex(r=>r.some(c=>NAME.test(String(c)))&&r.some(c=>QTY.test(String(c))));if(H<0)H=rows.findIndex(r=>r.some(c=>NAME.test(String(c))));
+ const hdr=H>=0?rows[H].map(c=>String(c).toLowerCase()):[],col=re=>hdr.findIndex(c=>re.test(c));
+ let cRef=col(/r[ée]f|code|ean|barre|sku/),cName=col(NAME),cQty=col(/^\s*qt[ée]|quantit|qte/),cPu=col(/p\.?\s?u\.?\s*h\.?t|prix.*\bht\b/),cPut=col(/p\.?\s?u\.?\s*ttc|prix.*ttc/),cPvp=col(/pvp|prix\s*public|prix de vente/),cM=col(/marge/);
+ if(H<0){cRef=0;cName=1;cQty=2}if(cName===cRef||cName<0)cName=hdr.findIndex((c,i)=>i!==cRef&&NAME.test(c));if(cName<0)cName=cRef===0?1:0;
+ const out=[];
+ rows.slice(H+1).forEach(r=>{const ref=String(r[cRef]??'').trim().replace(/\.0$/,''),name=String(r[cName]??'').trim();if(!name&&!ref)return;if(/^(total|montant|tva|sous-total)/i.test(name))return;
+  const cat=ACP.find(p=>p.ref===ref||(!ref&&p.name.toLowerCase()===name.toLowerCase()));let pu=cPu>=0?nn(r[cPu]):0,put=cPut>=0?nn(r[cPut]):0,pvp=cPvp>=0?nn(r[cPvp]):0,m=cM>=0?nn(r[cM]):0;
+  if(pvp>0){if(!m)m=pu>0?snapM(r2((1-pu*1.2/pvp)*100)):35}else if(pu>0){pvp=r2(pu*1.2);m=0}else if(put>0){pvp=put;m=0}else if(cat){pvp=cat.pvp;m=cat.m}else{pvp=0;m=35}
+  out.push({ref:ref||(cat?cat.ref:''),name:name||(cat?cat.name:''),pvp,m,qty:cQty>=0?nn(r[cQty]):0})});
+ return out}
+async function pdfText(f){if(!window.pdfjsLib){await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=ok;s.onerror=()=>ko(Error('lecteur PDF indisponible (internet ?)'));document.head.appendChild(s)});pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+ const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let all='';
+ for(let p=1;p<=doc.numPages;p++){const it=(await(await doc.getPage(p)).getTextContent()).items.filter(x=>x.str.trim()).sort((a,b)=>b.transform[5]-a.transform[5]||a.transform[4]-b.transform[4]);let rows=[],y0=null;
+  it.forEach(x=>{if(y0===null||Math.abs(x.transform[5]-y0)>3){rows.push([]);y0=x.transform[5]}rows[rows.length-1].push(x)});
+  rows.forEach(r=>{all+=r.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ')+'\n'})}
+ return all}
+function parseBLText(raw){const txt=raw.replace(/[\u00a0\u202f]/g,' ').replace(/\n/g,' ').replace(/ +/g,' '),NUM='\\d+(?:[.,]\\d+)?',AMT='(?:\\d{1,3}(?: \\d{3})+|\\d+)[.,]\\d{2}';
+ const body='(\\d+)\\s+('+NUM+')\\s+('+NUM+')\\s+('+NUM+')\\s+(\\d{1,2}(?:[.,]\\d+)?)\\s+('+AMT+')\\s*DH\\s+('+AMT+')\\s*DH',look=new RegExp('\\s(?='+body+')','g'),stick=new RegExp(body,'y');
+ const CUT=/(Patente|Good Brands|D[ÉE]SIGNATION|Termes|Montant HT|BEAUTY|Tax ID|RC:|ICE:)/,starts=[...txt.matchAll(/\[(\d{8,14})\]/g)],lines=[];
+ starts.forEach((st,i)=>{const seg=txt.slice(st.index+st[0].length,i+1<starts.length?starts[i+1].index:txt.length);
+  for(const c of seg.matchAll(look)){const g=c.slice(1),pu=nn(g[1]),put=nn(g[2]),mht=nn(g[5]),mtt=nn(g[6]);if(Math.abs(pu*1.2-put)>0.03||Math.abs(mht*1.2-mtt)>0.06)continue;
+   stick.lastIndex=c.index+1;stick.exec(seg);let name=seg.slice(0,c.index).trim(),tail=seg.slice(stick.lastIndex).split(CUT)[0].trim();if(tail&&!/\d{3}/.test(tail)&&tail.length<80)name+=' '+tail;
+   const pvp=nn(g[3]),mg=nn(g[4]);lines.push({ref:st[1],name:name.replace(/\s+/g,' ').trim(),qty:+g[0],pvp,m:mg||(pvp&&pu?snapM(r2((1-pu*1.2/pvp)*100)):35)});break}});
+ const meta={},bl=/BL\s*N°\s*:?\s*(\d{4}\s*\/\s*\d+)/i.exec(txt),dt=/(\d{2})\/(\d{2})\/(\d{4})/.exec(txt),tots=[...txt.matchAll(new RegExp('Total\\s+('+AMT+')\\s*DH','g'))];
+ if(bl){meta.num=bl[1].replace(/\s+/g,' ');meta.type='BL'}if(dt)meta.date=`${dt[3]}-${dt[2]}-${dt[1]}`;if(tots.length)meta.total=nn(tots[tots.length-1][1]);
+ const sup=ACS.find(n=>txt.toLowerCase().includes(n.toLowerCase()));if(sup)meta.supplier=sup;
+ return{lines,meta}}
+function acImport(){const i=document.createElement('input');i.type='file';i.accept='.xlsx,.csv,.txt,.pdf,.xls';i.onchange=async()=>{const f=i.files[0];if(!f)return;const ext=f.name.split('.').pop().toLowerCase();
+  if(ext==='xls')return alert('Fichier .xls ancien : ouvre-le et enregistre-le en .xlsx, puis réessaie');alert('Lecture du fichier…');
+  try{await acLoad();let lines,meta={};
+   if(ext==='pdf'){const r=parseBLText(await pdfText(f));lines=r.lines;meta=r.meta}else lines=rowsToLines(ext==='csv'||ext==='txt'?parseCsv(await f.text()):await readXlsx(f));
+   if(!lines.length)return alert('Je n’ai pas pu lire de produits dans ce fichier. Essaie le fichier Excel (.xlsx), ou ajoute les produits à la main.');
+   lines.forEach(l=>{const c=ACP.find(p=>p.ref===l.ref);if(c){l.name=c.name}});
+   const news=lines.filter(l=>l.ref&&l.pvp>0&&!ACP.some(p=>p.ref===l.ref));if(news.length){news.forEach(l=>ACP.push({ref:l.ref,name:l.name,pvp:l.pvp,m:l.m}));await acSaveP()}
+   const type=meta.type||'BC';AC={type,supplier:meta.supplier||ACS[0],date:meta.date||today(),num:meta.num||(type==='BC'?acAuto():''),lines,bc:null,supTotal:meta.total!=null?meta.total:'',note:'Importé : '+f.name};
+   const z=lines.filter(l=>!l.pvp).length;go('acdoc');if(z)setTimeout(()=>alert(z+' ligne(s) sans prix : complète-les dans Produits'),400)}catch(e){alert('Lecture impossible : '+e.message)}};i.click()}
 // --- export Excel / PDF (même présentation que le BL du fournisseur)
 const acName=d=>(d.type==='BC'?'Bon de commande':'BL')+' N° '+d.num;
 async function acXls(id){const d=(window._ac||[]).find(r=>r.id===id);if(!d)return;
